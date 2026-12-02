@@ -1,17 +1,26 @@
 ---
-title: "A股收盘杠杆与走势研判｜持续更新"
+title: "投资札记｜持续更新"
 date: 2026-10-23
-updated: 2026-10-24
-category: A股收盘杠杆与走势研判
+updated: 2026-12-02
+category: 投资札记
 ---
 
-# A股收盘杠杆与走势研判
+# 投资札记
 
 [返回主页](./)
 
 <a id="trading-days"></a>
 
-## 交易日目录
+## 文章与摘录
+
+- [花旗研究：半导体投资的15条原则](semiconductor-investing-principles.md) · 2017年5月16日
+- [价值投资可能是个伪命题](value-investing-and-consensus.md) · 2026年11月1日
+- [这两天的下跌](market-selloff-2026-10-23.md) · 2026年10月23日
+- [整理了一下大家的投资策略](investment-strategies.md) · 2026年4月18日
+
+## A股收盘杠杆与走势研判
+
+### 交易日目录
 
 点击日期展开当天分析，再次点击即可收起。
 

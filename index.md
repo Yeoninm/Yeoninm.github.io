@@ -34,9 +34,9 @@ layout: default
 
 ### [李嘉诚的思维](calm-in-a-crisis.md)
 
-<font size="1">持续更新 · 最新交易日：2026 年 10 月 23 日</font>
+<font size="1">持续更新 · 最近更新：2026 年 12 月 2 日</font>
 
-### [A股收盘杠杆与走势研判](a-share-daily.md)
+### [投资札记](a-share-daily.md)
 
 <font size="1">2026 年 10 月 23 日</font>
 
