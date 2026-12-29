@@ -1,7 +1,7 @@
 ---
 title: "投资札记｜持续更新"
 date: 2026-10-23
-updated: 2026-12-02
+updated: 2026-12-29
 category: 投资札记
 ---
 
@@ -13,6 +13,7 @@ category: 投资札记
 
 ## 文章与摘录
 
+- [长江理论](yangtze-river-theory.md) · 2026年12月29日
 - [花旗研究：半导体投资的15条原则](semiconductor-investing-principles.md) · 2017年5月16日
 - [价值投资可能是个伪命题](value-investing-and-consensus.md) · 2026年11月1日
 - [这两天的下跌](market-selloff-2026-10-23.md) · 2026年10月23日

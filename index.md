@@ -10,11 +10,12 @@ layout: default
 <details class="year-archive home-archive" id="year-2026" open markdown="1">
 <summary>2026 年</summary>
 
-<font size="1">持续更新 · 最近更新：2026 年 12 月 2 日</font>
+<font size="1">持续更新 · 最近更新：2026 年 12 月 29 日</font>
 
 <details class="year-archive" open markdown="1">
 <summary>投资札记</summary>
 
+- [长江理论](yangtze-river-theory.md)
 - [花旗研究：半导体投资的15条原则](semiconductor-investing-principles.md)
 - [价值投资可能是个伪命题](value-investing-and-consensus.md)
 - [这两天的下跌](market-selloff-2026-10-23.md)
