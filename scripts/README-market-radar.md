@@ -112,3 +112,19 @@ python3 -B scripts/radar_forward.py --inputs "$LAB/inputs" --market tdx --output
 沿用 L5-R1 的生成命令。若有本机 rs-1 的研究文件，附加 `--study "$LAB/display.json"`，仅取美股行业 ETF 截止日、数量和加密扫描的 UTC 截止时间。省略时相应市场明确标记缺失。上海收盘、纽约收盘、完整 UTC 日和滚动 24 小时窗口相互隔离。若输出文件旁已有私有 radar-audit.html，则按市场链接至 tdx、us、crypto 三个锚点。除非链接目标已存在，否则不生成回测链接。
 
 默认只解释可用证据及不足。G4-R2 通过前，命令行不接收叙事结论。合成测试通过 reviewed 参数检查独立市场的首要结论、次级结论、业务证据组、批准版本、首次可见时间与稳定身份。没有有效核心结论时不提拔次级结论；已有结论保留上游顺序，相同 ID、相同名称或证据组交叉的内容不能占用第二席，最多三条。阶段和失效条件随结论提供。该入口仅用于测试界面，不能替代上游方法和数据验收。L6 生命周期标记等待 G4-R1 定义，不从历史价格倒推。
+
+## L5-RELEASE-02 与 L6 初版
+
+按 [发布工作单](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8243185023) 分离三种时间。盘中观察由有时点及公开出处的独立正文提供。V1 收盘快照由 Dot 维护，读取失败不影响盘中正文。历史回放按市场展开时才读取 `assets/data/radar-history-{cn,us,crypto}.json`。这三份派生摘要不加入每日任务。更新收盘文件不能改写盘中观察时间或重建历史。现有观测不代表自动识别。美股与加密只有旧版历史代理时，实时栏仍标记待接入。
+
+先按 L3 段落复现冻结的三个输入文件。运行以下命令，输出目录必须在仓库外且尚未创建。仅核对程序生成的三个公开摘要，禁止复制原始输入、私有报告或生活资料。公开输入版本、日期与标的覆盖见 [冻结方法](https://github.com/Yeoninm/Yeoninm.github.io/blob/91d7dd63fc6efe0e92a4cc3b0609df4c34109d10/_research/radar-v2/docs/method.md)。新版规则须单独验收。
+
+```sh
+python3 -B scripts/radar_history.py --inputs "$LAB/inputs" --output "$LAB/display-only"
+python3 -B scripts/verify_history.py
+node --check assets/radar-history.js
+```
+
+- 前端链接支持 #replay-cn、#replay-us、#replay-crypto。固定池分别使用通达信 401 板块、美股市值加权 49 行业及 Coin Metrics 11 种现货。日历分别为沪市交易日、纽约交易日和 UTC 自然日。预热及冷却计入展示前的真实输入。美股与币种的归档更早截止，不能替代当日信号。
+- r5-raw/life-1 沿用 91d7dd63 的 R5_raw 入选规则。冻结的[阶段映射](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8243412852)用于首版展示，独立于 FWD-01。未跟踪时首次入选记启动。增强、分化和结束按当期及过去的可见数据判定，其余日期保留上一阶段。跟踪中再次入选不重置起点，缺失中断，不用新名册回填。保留未结束、未成熟、负收益及期初存续区间。里程碑只表示代理代码在回放中触发规则，同一产业链可重叠。
+- dates 为真实日期，names 为入选代码名称。at 为区间起点在 dates 的零基位置。steps 依次记录相对日期位置、阶段、到下一阶段或截点的涨跌和最大回撤。move 为归一化区间累计涨跌，rel 为它减去同时段完整横截面中位数。dd 含期初收盘。high 只在结束后回看区间最高收盘，post 按 5/10/20 期依次给出结束后涨跌、相对强弱和最大回撤。null 为未成熟，gap 表示数据中断。涨跌与差值用基点整数存储。所有指标以未舍入的计算值独立取整。只输出衍生曲线与展示所需字段。
