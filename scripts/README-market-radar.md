@@ -128,3 +128,22 @@ node --check assets/radar-history.js
 - 前端链接支持 #replay-cn、#replay-us、#replay-crypto。固定池分别使用通达信 401 板块、美股市值加权 49 行业及 Coin Metrics 11 种现货。日历分别为沪市交易日、纽约交易日和 UTC 自然日。预热及冷却计入展示前的真实输入。美股与币种的归档更早截止，不能替代当日信号。
 - r5-raw/life-1 沿用 91d7dd63 的 R5_raw 入选规则。冻结的[阶段映射](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8243412852)用于首版展示，独立于 FWD-01。未跟踪时首次入选记启动。增强、分化和结束按当期及过去的可见数据判定，其余日期保留上一阶段。跟踪中再次入选不重置起点，缺失中断，不用新名册回填。保留未结束、未成熟、负收益及期初存续区间。里程碑只表示代理代码在回放中触发规则，同一产业链可重叠。
 - dates 为真实日期，names 为入选代码名称。at 为区间起点在 dates 的零基位置。steps 依次记录相对日期位置、阶段、到下一阶段或截点的涨跌和最大回撤。move 为归一化区间累计涨跌，rel 为它减去同时段完整横截面中位数。dd 含期初收盘。high 只在结束后回看区间最高收盘，post 按 5/10/20 期依次给出结束后涨跌、相对强弱和最大回撤。null 为未成熟，gap 表示数据中断。涨跌与差值用基点整数存储。所有指标以未舍入的计算值独立取整。只输出衍生曲线与展示所需字段。
+
+## L6-R2 年度主线与首屏
+
+[工作单](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8245947078)及[时间修订](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8245954162)只调整展示。原网址及 #CN、#US、#CRYPTO、#replay-cn、#replay-us、#replay-crypto 继续可用。后面三个锚点落在年度视图。候选工具默认收起，展开时才读取对应的 radar-history-*。单点区间需手选，仅显示日期与数据未满。美股和 Crypto 没有核实的年度叙事时只列历史代理截止日。
+
+- A 股年度观察文件为 `assets/data/radar-narratives-cn.json`，版本 `observations/1`。首屏和年表共用同一组观察。若文件异常，保留 HTML 内带日期的上次核实正文，年表允许重试。V1 日更任务及三份候选回放的输入、输出和调用方式均不变。切勿用新的收盘时间或系统时间自动推进人工观察。
+- asOf 表示盘面截点，through 表示已校验的最后收盘日。core.first 为首次公开人工主线记录，record 为出处。回放入选日、真实首次候选、提醒送达需独立证据。review 保留研判时点、方法、主观方向、接下来五个交易日及核验结果，空结果为待复核。正式区间待 #4 验收。
+- stories 每个独立叙事一行，按最新观察倒序，waves 可多波，允许跨叙事重叠。facts 是带报道链接的行情日期，次日回顾按行情发生日展示。条带从已核实的本轮集中爆发起算。early 仅作前期证据，live 截到观察日且包括盘中。end 表示当时报道已见本波集中退潮。仅个股回撤或分化的用 unknown，末次观察不等同于结束。days 含首尾，lag 是实际记录日减爆发日的交易日差，未上线时为空。
+- code 与 proxy 是用于比较的通达信板块。dates、move 与 rel 延用上节的交易日和基点口径，首条证据之前取 5 个交易日预热，末条证据之后最多补 5 个交易日，冻结于原始归档截止日。板块和叙事范围有差异。人工观察有选择偏差，不作为自动识别命中、发信或全市场分母。
+
+在独立开发分支用已核对的 L3 输入重建，输出到新的仓库外目录。只比对归一化结果，不提交原始行情。新核实的材料需先核验日期和出处，随同更新首屏降级正文、版本及测试。研究与生成脚本仅留开发分支。
+
+```sh
+python3 -B scripts/radar_narratives.py --inputs "$LAB/inputs" --output "$LAB/display-year"
+cmp "$LAB/display-year/radar-narratives-cn.json" assets/data/radar-narratives-cn.json
+python3 -B scripts/verify_narratives.py
+python3 -B scripts/verify_history.py
+node --check assets/radar-history.js
+```

@@ -9,7 +9,7 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar button:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
 #radar [hidden] { display:none }
 #radar nav { gap:24px }
-#radar .outlook { max-width:720px; margin:24px 0 28px; line-height:1.75 }
+#radar .outlook { max-width:860px; margin:20px 0 24px; line-height:1.75 }
 #radar .outlook h3 { font-size:24px; margin:8px 0 14px }
 #radar .outlook p { margin:10px 0 }
 #radar .outlook .phase { margin:-7px 0 18px; font-weight:600 }
@@ -108,7 +108,7 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .legend { margin:12px 0; gap:8px 16px; font-size:13px; color:var(--muted) }
 #radar .legend span::before { display:inline-block; width:16px; margin-right:6px; content:""; vertical-align:middle; border-top:2px solid var(--blue) }
 #radar .legend span:nth-child(2)::before { border-top:2px dashed var(--muted) }
-#radar .legend span:last-child::before { border:0; width:8px; height:8px; background:#c8801c; border-radius:50% }
+#radar .legend span:nth-child(3)::before { border:0; width:8px; height:8px; background:#c8801c; border-radius:50% }
 #radar input.cursor { width:100%; margin:0; height:24px; border:none; accent-color:var(--blue) }
 #radar .readout { font-size:14px; line-height:1.7; font-variant-numeric:tabular-nums }
 #radar .stages { padding:0 0 0 17px; list-style:none; margin:12px 0 10px 5px; border-left:1px solid var(--rule) }
@@ -132,3 +132,75 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .rail button { position:absolute; top:0; height:100%; min-width:2px; background:var(--axis); border-radius:1px }
 #radar .rail button[aria-pressed=true], #radar .rail button:hover { background:var(--blue); z-index:1 }
 #radar .rail-info { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:4px }
+
+/* A dated observation above the annual archive. */
+#radar .outlook .phase { color:var(--blue); margin-bottom:12px }
+#radar .life { display:grid; grid-template-columns:1fr 1fr 1.25fr 1.25fr; gap:10px 16px; padding:0; margin:14px 0 }
+#radar .life dt, #radar .life dd { padding:0; margin:0; font-style:normal; font-weight:400 }
+#radar .life dt, #radar .life small { font-size:13px; color:var(--muted); font-weight:400 }
+#radar .life dd { font-size:17px; line-height:1.6; font-weight:600 }
+#radar .life small { white-space:nowrap }
+#radar .outlook .method summary { margin:8px 0 }
+#radar .basis { max-width:720px }
+#radar .facts { font-size:14px; line-height:1.7; max-width:720px; margin:12px 0 }
+#radar .facts li+li { margin-top:6px }
+#radar .annual { border-top:1px solid var(--rule); padding:20px 0 0; margin:0 0 8px }
+#radar .annual h3 { margin:0; font-size:20px }
+#radar .annual .note { margin:6px 0 14px }
+#radar .year-grid { display:grid; grid-template-columns:190px minmax(0,1fr) 164px; align-items:center; gap:0 16px }
+#radar .axis { font-size:12px; color:var(--muted); margin:12px 0 6px }
+#radar .axis > :last-child, #radar .ranges { text-align:right }
+#radar .months { display:grid; grid-template-columns:repeat(12,1fr); text-align:center; font-variant-numeric:tabular-nums }
+#radar .months span { text-align:center }
+#radar .story { border-top:1px solid var(--rule); margin:0 }
+#radar .story summary { cursor:pointer; font-weight:400; padding:10px 0; list-style:none }
+#radar .story summary::-webkit-details-marker { display:none }
+#radar .story summary:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+#radar .story-name strong { color:var(--blue); font-size:15px }
+#radar .story-name strong::before { content:"›"; display:inline-block; width:11px; transform-origin:25% 55% }
+#radar .story[open] .story-name strong::before { transform:rotate(90deg) }
+#radar .story summary:hover strong, #radar .ranges span:hover { text-decoration:underline }
+#radar .story small { font-size:12px; color:var(--muted); font-weight:400 }
+#radar .story summary small, #radar .ranges span { display:block }
+#radar .story-name small { margin-left:11px }
+#radar .ranges { font-size:13px; line-height:1.65; font-variant-numeric:tabular-nums }
+#radar .band { height:34px; position:relative; background:linear-gradient(to right,var(--rule) 1px,transparent 1px) 0 center / calc(100% / 12) 14px repeat-x }
+#radar .band::before { content:""; position:absolute; left:0; right:0; top:50%; background:var(--rule); height:1px }
+#radar .run { position:absolute; top:calc(50% - 3px); height:6px; background:var(--blue) }
+#radar .run.unknown { background:var(--axis) }
+#radar .dot { display:inline-block; box-sizing:border-box; width:7px; height:7px; vertical-align:middle; color:var(--blue) }
+#radar .band .dot { position:absolute; top:50%; transform:translate(-50%,-50%) }
+#radar .burst { background:var(--blue); border-radius:50% }
+#radar .end { background:currentColor; color:var(--muted); width:3px; height:12px }
+#radar .split { width:0; height:0; border:5px solid transparent; border-bottom:8px solid #bb791c; border-top:0 }
+#radar .band .split { top:calc(50% + 8px) }
+#radar .record { background:var(--blue); rotate:45deg }
+#radar .band .record { top:calc(50% - 10px); rotate:none; transform:translate(-50%,-50%) rotate(45deg) }
+#radar .arrow { border-right:2px solid var(--blue); border-top:2px solid var(--blue); rotate:45deg; width:9px; height:9px }
+#radar .band .arrow { rotate:none; transform:translate(-80%,-50%) rotate(45deg) }
+#radar .key { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; color:var(--muted); font-size:13px }
+#radar .key i { margin-right:6px }
+#radar .story-body { font-size:14px; margin:0 0 20px 11px; max-width:740px }
+#radar .story-body h4 { margin:18px 0 8px; font-size:16px }
+#radar .story-body .legend { margin:6px 0 12px }
+#radar .curve .pin { stroke:var(--axis); stroke-dasharray:2 3 }
+#radar .story-body .readout { margin:2px 0 12px }
+@media(max-width:780px) {
+  #radar .life { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 12px }
+  #radar .life dd { font-size:16px }
+  #radar .life small { font-size:12px }
+  #radar .year-grid { grid-template-columns:minmax(0,1fr) auto; gap:0 6px }
+  #radar .axis.year-grid { display:block }
+  #radar .axis.year-grid > :not(.months) { display:none }
+  #radar .story summary { padding:8px 0 2px }
+  #radar .story-name strong { font-size:14px }
+  #radar .band { grid-column:1/-1; grid-row:2; margin:0 3px }
+  #radar .ranges { font-size:12px }
+  #radar .key { gap:3px 12px; font-size:12px }
+  #radar .story-body { margin-left:0 }
+  #radar .story-body .legend { font-size:12px; gap:3px 8px }
+  #radar .outlook { margin:14px 0 18px; line-height:1.55 }
+  #radar .outlook .lead-fact { font-size:14px }
+  #radar .annual { padding-top:16px }
+  #radar .annual h3 { font-size:18px }
+}

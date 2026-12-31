@@ -3,7 +3,7 @@ layout: default
 title: 市场主线雷达
 ---
 <link rel="stylesheet" href="./assets/css/year-archive.css">
-<link rel="stylesheet" href="./assets/radar.css?v=4">
+<link rel="stylesheet" href="./assets/radar.css?v=5">
 <main id="radar" lang="zh-CN">
   <h2>市场主线雷达</h2>
   <nav aria-label="切换市场">
@@ -14,23 +14,32 @@ title: 市场主线雷达
   <noscript>请启用 JavaScript 查看收盘快照并切换市场。</noscript>
   <section id="cn" aria-label="A 股">
     <article class="outlook" aria-label="盘中观察">
-      <p class="muted"><time datetime="2026-12-31T10:07:27+08:00">2026-12-31 10:07</time> 北京时间 · 人工盘中观察</p>
+      <p class="muted"><time datetime="2026-12-31T11:30:00+08:00">2026-12-31 11:30</time> 北京时间 · 人工盘中观察</p>
       <h3>网络安全 / AI 安全</h3>
       <p class="phase">高位延续 · 再次扩散</p>
-      <p><a href="https://api3.cls.cn/share/article/2577966?app=&amp;os=CailianpressWeb&amp;sv=827">中新赛克 3 连板</a>，板块涨停股增至<a href="https://api3.cls.cn/share/article/2578016?app=&amp;os=CailianpressWeb&amp;sv=827">十余只</a>。</p>
+      <dl class="life">
+        <div><dt>雷达首次记录</dt><dd>12/31 <small>人工</small></dd></div>
+        <div><dt>本轮已核实爆发</dt><dd>12/17</dd></div>
+        <div><dt>已持续 <small>含盘中</small></dt><dd>第 11 个交易日</dd></div>
+        <div><dt>预计剩余<small>（主观）</small></dt><dd>节后首周有望接力</dd></div>
+      </dl>
+      <p class="lead-fact"><a href="https://www.cls.cn/detail/2578201">午间十余股涨停</a>，中新赛克、吉大正元 3 连板，天融信 12 天 7 板。</p>
       <details class="method">
-        <summary>查看近三日盘面</summary>
-        <ol class="facts">
-          <li><a href="https://finance.eastmoney.com/a/202612303967267439.html" aria-label="12 月 29 日行情，上海证券报">12/29</a><span>板块多股涨停，天融信 10 个交易日内 6 次涨停。</span></li>
-          <li><a href="https://m.jrj.com.cn/madapter/stock/2026/12/30120159710181.shtml" aria-label="12 月 30 日午评，金融界">12/30</a><span>前排分化，中新赛克、吉大正元双双 2 连板，部分个股开板。</span></li>
-          <li><a href="https://api3.cls.cn/share/article/2577966?app=&amp;os=CailianpressWeb&amp;sv=827" aria-label="12 月 31 日开盘，财联社">12/31</a><span>多股高开，中新赛克 3 连板。至 <a href="https://api3.cls.cn/share/article/2578016?app=&amp;os=CailianpressWeb&amp;sv=827">10:07</a>，板块十余股涨停，天融信 12 天 7 板。</span></li>
-        </ol>
+        <summary>时间依据与复核窗口</summary>
+        <div class="basis">
+          <p><a href="https://finance.eastmoney.com/a/202611303942635726.html">11/30 初步走强</a>，<a href="https://finance.sina.com.cn/stock/s/2026-12-17/doc-inkemyvf1508532.shtml">12/17 集中爆发</a>，<a href="https://finance.eastmoney.com/a/202612213960116077.html">12/21 再扩散</a>。12/31 首次人工记录，较爆发晚 10 个交易日。</p>
+          <p>节后前 3–5 个交易日复核。尚无模型估算的剩余交易日。</p>
+        </div>
       </details>
     </article>
-    <details class="replay" id="replay-cn" data-pool="CN">
-      <summary>历史主线回放<span> · 2026 年</span></summary>
-      <div class="history-body"></div>
-    </details>
+    <section id="replay-cn" class="annual" aria-label="历史主线回放">
+      <h3>2026 年主线演变</h3>
+      <div class="year-body"><p class="note">正在读取历史市场观察…</p></div>
+      <details class="replay" data-pool="CN">
+        <summary>全部候选回放<span> · 635 段</span></summary>
+        <div class="history-body"></div>
+      </details>
+    </section>
     <p id="context" class="muted" role="status">正在读取收盘快照…</p>
     <details id="evidence" hidden>
       <summary>查看板块与领涨股<span id="asof"></span></summary>
@@ -51,19 +60,27 @@ title: 市场主线雷达
   </section>
   <section id="us" aria-label="美股" hidden>
     <div class="outlook"><p class="muted">美股 · 纽约时间</p><h3>数据待接入</h3></div>
-    <details class="replay" id="replay-us" data-pool="US">
-      <summary>历史主线回放<span> · 2025.05 – 2026.05</span></summary>
-      <div class="history-body"></div>
-    </details>
+    <section id="replay-us" class="annual" aria-label="历史主线回放">
+      <h3>2026 年主线演变</h3>
+      <div class="year-body"><p class="note">年度叙事待核实 · 行业组合截至 2026-05-29</p></div>
+      <details class="replay" data-pool="US">
+        <summary>全部候选回放<span> · 391 段</span></summary>
+        <div class="history-body"></div>
+      </details>
+    </section>
   </section>
   <section id="crypto" aria-label="Crypto" hidden>
     <div class="outlook"><p class="muted">Crypto · UTC 自然日</p><h3>数据待接入</h3></div>
-    <details class="replay" id="replay-crypto" data-pool="CRYPTO">
-      <summary>历史主线回放<span> · 2025.05 – 2026.05</span></summary>
-      <div class="history-body"></div>
-    </details>
+    <section id="replay-crypto" class="annual" aria-label="历史主线回放">
+      <h3>2026 年主线演变</h3>
+      <div class="year-body"><p class="note">年度叙事待核实 · 现货样本截至 2026-05-23</p></div>
+      <details class="replay" data-pool="CRYPTO">
+        <summary>全部候选回放<span> · 253 段</span></summary>
+        <div class="history-body"></div>
+      </details>
+    </section>
   </section>
   <footer>仅供研究</footer>
 </main>
 <script src="./assets/radar.js?v=4"></script>
-<script src="./assets/radar-history.js?v=1"></script>
+<script src="./assets/radar-history.js?v=2"></script>
