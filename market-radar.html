@@ -1,76 +1,25 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A股市场主线雷达 · Limin’Log</title>
-<style>
-:root{color-scheme:light;--bg:#f5f7fa;--card:#fff;--ink:#172335;--muted:#67758a;--line:#dfe5ec;--navy:#173c66;--pos:#ad2936;--neg:#157c55;--accent:#dceaf9;--warn:#fff1cf}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}main{max-width:1180px;margin:0 auto;padding:28px 20px 70px}a{color:#225c9e;text-decoration:none}a:hover{text-decoration:underline}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;font-size:13px}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-weight:700;color:var(--muted);font-size:11px}h1{font-size:clamp(28px,4vw,44px);line-height:1.12;letter-spacing:-.035em;margin:7px 0 9px}h2{margin:0 0 8px;font-size:19px}h3{margin:0;font-size:16px}.muted{color:var(--muted)}.small{font-size:12px}.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:18px}.date{font-weight:700;font-variant-numeric:tabular-nums}.status{border-radius:8px;background:var(--accent);padding:8px 12px;font-size:12px;white-space:nowrap}.warn{background:var(--warn);color:#69521b}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}.mini,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.mini strong{display:block;font-size:25px;line-height:1.15;letter-spacing:-.02em;margin-top:6px}.main-card{border-top:3px solid var(--navy)}.split{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}.stack{display:grid;gap:14px}.panel{min-width:0}.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:12px 0}button,select,input{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 10px}button{cursor:pointer}button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #265d98;outline-offset:3px}.table-wrap{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}th,td{padding:10px 8px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--muted);font-weight:600;background:#f8fafc}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}tr:last-child td{border:0}.pos{color:var(--pos);font-weight:650}.neg{color:var(--neg)}.stage{display:inline-block;background:#edf1f5;color:#485e75;padding:3px 6px;border-radius:4px;font-size:11px}.stage.new{background:#e3f1eb;color:#186b49}.stage.strong{background:#e1ebf8;color:#23558d}.stage.weak{background:#ffeed6;color:#946008}.score{font-weight:700;color:var(--navy)}.leader-card{border-top:1px solid var(--line);padding:11px 0 4px}.leader-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.code{font-size:11px;color:var(--muted)}.hist{padding-top:6px}.hist-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}details{margin-top:16px;background:#fff;border:1px solid var(--line);padding:13px 16px;border-radius:10px}summary{cursor:pointer;font-weight:650}footer{font-size:12px;color:var(--muted);margin:18px 0}.error{background:#fff1cf;padding:18px;border-radius:10px}.source-links{display:flex;flex-wrap:wrap;gap:12px}
-@media(max-width:850px){.split{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column;gap:8px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding:17px 12px 40px}.mini,.panel{padding:12px}.mini strong{font-size:19px}.status{white-space:normal}.toolbar input{min-width:0;max-width:100%}}
-@media(max-width:390px){.grid{gap:6px}.mini strong{font-size:16px}.mini{padding:9px}.small{font-size:11px}}
-</style></head>
-<body><main>
-<header><a href="./">← Limin’Log 首页</a><span class="eyebrow">Market radar / A-SHARE</span></header>
-<div class="hero"><div><div class="eyebrow">市场相对强度 · 收盘跟踪</div><h1>A股市场主线雷达</h1><div class="muted">先看到趋势，再验证它为什么发生。</div></div><div id="status" class="status" role="status">正在读取行情快照…</div></div>
-<div id="error" hidden class="error"></div>
-<div id="app" hidden>
-<div class="grid">
-<div class="mini"><div class="muted small">数据日期 · 北京时间</div><strong id="date" class="date">—</strong><div class="small muted" id="checked"></div></div>
-<div class="mini"><div class="muted small">来源板块行数 / 可评分</div><strong id="coverage">—</strong><div class="small muted">含行业、概念、风格篮子；重名冲突剔除</div></div>
-<div class="mini"><div class="muted small">新启动观察 · 本页候选</div><strong id="newcount">—</strong><div class="small muted">非买入信号</div></div>
-</div>
-<div class="split">
-<div class="stack">
-<section class="panel main-card"><h2>市场主线</h2><div class="muted small">独立的相对强度评分，不按新闻热度或个人持仓排序。点击板块查看来源。</div>
-<div class="toolbar" id="theme-tabs" aria-label="板块榜单">
-<button data-key="top" aria-pressed="true">综合强势</button><button data-key="emerging" aria-pressed="false">新启动</button><button data-key="rank_1" aria-pressed="false">1日</button><button data-key="rank_5" aria-pressed="false">5日</button><button data-key="rank_20" aria-pressed="false">20日</button>
-</div>
-<div class="toolbar"><input id="search" aria-label="搜索当前榜单" placeholder="搜索本榜板块名称"><label class="small"><input type="checkbox" id="show-style"> 显示风格/持股篮子</label></div>
-<div class="table-wrap"><table><thead><tr><th>排名</th><th>板块</th><th>强度</th><th>1日</th><th>5日</th><th>20日</th><th>上涨广度</th><th>5日净流入</th><th>排名变化</th><th>状态</th></tr></thead><tbody id="themes"></tbody></table></div>
-<p class="small muted" id="theme-note"></p>
-</section>
-<section class="panel"><h2>全市场强势个股</h2><div class="muted small">按中财网复权涨幅榜排序，ST、退市及标记的新股单独剔除；不以此判断买点。</div>
-<div id="stock-tabs" class="toolbar"><button data-key="5day" aria-pressed="true">近5日</button><button data-key="day" aria-pressed="false">当日</button><button data-key="month" aria-pressed="false">近月（非固定20日）</button></div>
-<div class="small muted" id="stock-window"></div><div class="table-wrap"><table><thead><tr><th>源榜排名</th><th>代码 / 公司</th><th>区间涨幅</th><th>期末价</th><th>行业</th></tr></thead><tbody id="stocks"></tbody></table></div></section>
-</div>
-<div class="stack">
-<section class="panel"><h2>主线内领涨标的</h2><div class="small muted">新启动观察及5日强势，各取前三个不同名称组；仅列源板块当日涨幅前3，不等同于基本面龙头。</div><div id="leaders"></div></section>
-<section class="panel"><h2>历次主线</h2><p class="small muted">按已验证的收盘快照连续保存，排名变化从下一次不同交易日开始计算。历史非回测。</p><label for="history" class="small">快照日期 </label><select id="history"></select><div id="hist-rows" class="hist"></div></section>
-</div>
-</div>
-<details><summary>方法、数据校验与风险</summary>
-<p><b>板块分数（0–100）</b>＝可评分板块内 5日涨幅百分位×40% + 20日×25% + 1日×15% + 上涨广度×10% + 每只成分股5日净流入×10%。并列采用中位百分位；至少5只成分、全部字段有效。涨跌家数大于成分股数时不计广度、不评分，避免假数据；平盘不计入广度分母。资金净流入是来源估算，不代表真实机构买入；按成分数量标准化并非按市值标准化。风格标记是保守名称规则，不是严格分类，行业与概念可重叠，不把重叠当独立信号。</p>
-<p><b>新启动观察</b>：近5日涨幅至少2%且位于前10%，当日涨幅至少0.5%，上涨广度≥60%，20日未进前10%或较上一有效快照综合名次进步≥50。持续强势：5日和20日百分位均≥80、5日为正。高位分化：20日≥80但5日&lt;60或广度&lt;40%。初始无昨日排名；排名变化在样本数变化≤10%时显示。</p>
-<p><b>新鲜度</b>：跨页板块日期、总行数、页面排名与股票数据日期必须一致；同链接却有不同定义的板块全部剔除，冲突超过1%则停止；股票日榜须为15:00收盘。验证失败保留上一成功快照，不补猜测值。概念全榜采用公开聚合数据，股票源榜展示沪深 A 股排名第一页（北交所覆盖未确认）。月涨幅以来源明确起止日为准。板块1/5/20日为来源字段；抽查网络安全的历史序列存在交易日期缺口，5/20日不一定严格涵盖同样数量的交易日，板块强度只能作探索线索。个股榜有独立明确起止日期。日级更新不覆盖盘中；不假定收益或未来走势。分类、价格复权、数据质量受来源影响。</p>
-<div class="source-links"><a href="https://www.tetegu.cn/concept/" target="_blank" rel="noopener">特特股 · 概念分类与行情</a><a href="https://www.tetegu.cn/about/" target="_blank" rel="noopener">特特股口径</a><a href="https://quotedx.cfi.cn/data_ndkA0A1934A1935A36.html" target="_blank" rel="noopener">中财网 · 复权涨跌榜</a><a href="https://github.com/Yeoninm/Yeoninm.github.io/blob/main/scripts/market_radar.py" target="_blank" rel="noopener">计算源码</a></div>
-</details>
-<footer>研究工具 · 仅展示公共数据的派生观察结果，不构成投资建议。行情有延迟，执行决策前请核对实际报价。</footer>
-</div></main>
-<script>
-'use strict';
-const el=id=>document.getElementById(id);
-const mk=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
-const pct=x=>Number.isFinite(x)?(x>0?'+':'')+x.toFixed(2)+'%':'—';
-const signed=x=>Number.isFinite(x)?(x>0?'+':'')+x:'—';
-const sign=x=>x>0?'pos':x<0?'neg':'';
-function td(tr,value,cls){tr.append(mk('td',value,cls))}
-function link(name,path){const a=mk('a',name);const u=new URL(path,'https://www.tetegu.cn/');if(u.protocol==='https:'&&u.hostname==='www.tetegu.cn'){a.href=u.href;a.target='_blank';a.rel='noopener'}return a}
-let data,currentTheme='top',currentStock='5day';
-function tabs(container,key,render){container.addEventListener('click',ev=>{const b=ev.target.closest('button[data-key]');if(!b)return;for(const x of container.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));key(b.dataset.key);render()})}
-function renderThemes(){
- const tbody=el('themes');tbody.replaceChildren();
- const q=el('search').value.trim().toLowerCase(),style=el('show-style').checked;
- const rows=(data[currentTheme+(style?'_all':'')]||[]).filter(r=>r.name.toLowerCase().includes(q));
- for(const r of rows){const tr=mk('tr');td(tr,String(r.rank??'—'));const name=mk('td');name.append(link(r.name,r.id));if(r.style)name.append(mk('small',' · 风格','muted'));tr.append(name);td(tr,r.score?.toFixed(1)??'—','score');for(const k of ['r1','r5','r20'])td(tr,pct(r[k]),sign(r[k]));td(tr,Number.isFinite(r.breadth)?r.breadth.toFixed(0)+'%':'—');td(tr,Number.isFinite(r.flow5)?signed(Number(r.flow5.toFixed(2)))+'亿':'—',sign(r.flow5));td(tr,signed(r.rank_delta),sign(r.rank_delta));const state=mk('td');state.append(mk('span',r.stage,'stage '+({'新启动观察':'new','持续强势':'strong','高位分化':'weak'}[r.stage]||'')));tr.append(state);tbody.append(tr)}
- if(!rows.length){const tr=mk('tr');const cell=mk('td','当前榜单暂无符合条件的记录');cell.colSpan=10;tr.append(cell);tbody.append(tr)}
- el('theme-note').textContent='显示本榜已计算的前20个候选（搜索仅在本榜内）。排名列始终为综合分数排名，不是所选窗口的名次。'+(currentTheme==='top'?'综合榜默认排除风格标记。':'单项/启动榜按相应规则排序。');
-}
-function renderStocks(){const s=data.stock[currentStock];const body=el('stocks');body.replaceChildren();if(!s){el('stock-window').textContent='该窗口数据不可用';return}el('stock-window').textContent=(s.from?s.from+' 至 ':'')+s.to+' · 来源榜第一页 '+s.ranked_page_size+' 只，展示前20只非风险标记股票';
- for(const r of s.rows){const tr=mk('tr');td(tr,r.provider_rank);const cell=mk('td');cell.append(mk('b',r.name),mk('div',r.code,'code'));tr.append(cell);td(tr,pct(r.ret),sign(r.ret));td(tr,r.end?.toFixed(2)??'—');td(tr,r.industry);body.append(tr)}}
-function renderLeaders(){const c=el('leaders');c.replaceChildren();for(const t of data.leaders){const card=mk('div',undefined,'leader-card');const h=mk('h3');h.append(link(t.name,t.id));card.append(h);if(!t.stocks.length)card.append(mk('div','当日成分股数据未验证','small muted'));for(const s of t.stocks){const row=mk('div',undefined,'leader-row');const label=mk('div');label.append(mk('b',s.name),mk('span',' '+s.code,'code'));row.append(label,mk('b',pct(s.r1),sign(s.r1)));card.append(row)}c.append(card)}}
-function renderHistory(){const d=data.history.find(x=>x.date===el('history').value);const c=el('hist-rows');c.replaceChildren();if(!d)return;for(const r of d.top){const row=mk('div',undefined,'hist-row');row.append(mk('span',r.name),mk('b',r.score.toFixed(1),'score'));c.append(row)}if(d.emerging.length){c.append(mk('p','新启动：'+d.emerging.map(x=>x.name).join('、'),'small muted'))}}
-async function boot(){try{const response=await fetch('./assets/data/market-radar.json',{cache:'no-store'});if(!response.ok)throw Error('行情快照不可用');data=await response.json();if(data.schema!==1||!data.date||!Array.isArray(data.top))throw Error('快照格式无效');el('date').textContent=data.date;el('checked').textContent='采集 '+data.checked_at.slice(11,16);el('coverage').textContent=data.total_count+' / '+data.scored_count;if(data.ambiguity_count)el('coverage').title='已剔除 '+data.ambiguity_count+' 条同链接冲突记录';el('newcount').textContent=data.emerging.length;const ps=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const part=k=>ps.find(x=>x.type===k).value;const today=part('year')+'-'+part('month')+'-'+part('day');
-const age=(new Date(today+'T00:00:00Z')-new Date(data.date+'T00:00:00Z'))/864e5;el('status').textContent='已验证收盘快照 · '+data.date+(age>3?' · 距今 '+age+' 天，核对最新行情':'');if(age>3)el('status').classList.add('warn');el('app').hidden=false;tabs(el('theme-tabs'),k=>currentTheme=k,renderThemes);tabs(el('stock-tabs'),k=>currentStock=k,renderStocks);el('search').addEventListener('input',renderThemes);el('show-style').addEventListener('change',renderThemes);for(const h of [...data.history].reverse()){const opt=mk('option',h.date);opt.value=h.date;el('history').append(opt)}el('history').addEventListener('change',renderHistory);renderThemes();renderStocks();renderLeaders();renderHistory()}catch(e){el('status').textContent='暂无已验证数据';el('status').classList.add('warn');el('error').hidden=false;el('error').textContent='暂时无法加载已验证行情快照。没有用示例或估算数据替代，请稍后重试。'}}
-boot();
-</script>
-</body></html>
+---
+layout: default
+title: 市场主线雷达
+---
+<link rel="stylesheet" href="./assets/css/year-archive.css">
+<link rel="stylesheet" href="./assets/radar.css?v=1">
+<main id="radar" lang="zh-CN">
+  <h2>市场主线雷达</h2>
+  <p class="muted" id="context" role="status">正在读取收盘快照…</p>
+  <div id="root"></div>
+  <noscript>请启用 JavaScript 查看收盘快照。</noscript>
+  <details class="method year-archive">
+    <summary>数据来源与口径</summary>
+    <p>比较对象为同一日可评分的 A 股板块。综合分按涨幅、上涨广度和资金流入的百分位加权。近 5 日占 40%，近 20 日占 25%，当日占 15%，上涨广度与每只成分股的 5 日净流入各占 10%。</p>
+    <p>“新信号”沿用快照的“新启动观察”，不代表首次上榜。持续走强要求近 5 日和近 20 日涨幅都进入前 20%，且近 5 日为正。名次变化相对上一份可比快照，向上表示名次提升。相近名称可能有成分重叠。</p>
+    <p>表中合并快照各榜已公开的非风格板块，按板块链接去重，综合名次可能不连续。板块近 5 日和 20 日沿用来源口径，日期可能有缺口，仅作筛查。个股榜按中财网的复权区间计算。</p>
+    <div class="links">
+      <a href="https://www.tetegu.cn/concept/">板块来源</a>
+      <a href="https://quotedx.cfi.cn/data_ndkA0A1934A1935A36.html">个股来源</a>
+      <a href="https://github.com/Yeoninm/Yeoninm.github.io/blob/main/scripts/market_radar.py">计算方法</a>
+    </div>
+  </details>
+  <footer>仅供研究 · 收盘数据有延迟</footer>
+</main>
+<script src="./assets/radar.js?v=1"></script>
