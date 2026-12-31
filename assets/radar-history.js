@@ -264,27 +264,6 @@
       <span><b>${labels[f.kind]}</b>　${esc(f.detail)}${f.links[1]?' <a href="'+esc(f.links[1])+'">另见报道</a>':''}</span></li>`).join('')+'</ol>';
   }
 
-  function current(d) {
-    const a=document.querySelector('#cn .outlook'),core=d.core,r=core.review,w=d.stories[0].waves[0];
-    const last=w.facts.at(-1), time=a.querySelector('time');
-    time.dateTime=d.asOf;
-    time.textContent=d.asOf.slice(0,16).replace('T',' ');
-    a.querySelector('h3').textContent=core.name;
-    a.querySelector('.phase').textContent=core.stage;
-    a.querySelector('.life').innerHTML=`
-      <div><dt>雷达首次记录</dt><dd>${md(w.first)} <small>人工</small></dd></div>
-      <div><dt>本轮已核实爆发</dt><dd>${md(w.start)}</dd></div>
-      <div><dt>已持续 <small>含盘中</small></dt><dd>第 ${w.days} 个交易日</dd></div>
-      <div><dt>预计剩余<small>（主观）</small></dt><dd>${esc(r.outlook)}</dd></div>`;
-    const lead=last.detail.split('，')[0];
-    a.querySelector('.lead-fact').innerHTML=`<a href="${esc(last.links[0])}">${esc(lead)}</a>${esc(last.detail.slice(lead.length))}`;
-    a.querySelector('.basis').innerHTML=`
-      <p><a href="${esc(core.record)}">${md(w.first)} 首次人工记录为主线</a>，比本轮爆发${timing(w)}。历时从爆发当天算起，包含调整日。首次候选与回放发现待核，暂无实际提醒送达记录。</p>
-      ${evidence(w)}
-      <p><a href="${esc(r.source)}">${esc(r.method)} · ${esc(r.at.slice(0,16).replace('T',' '))} 北京时间</a><br>
-      节后观察前 3–5 个交易日，从 ${md(r.window[0])} 开始，${md(r.window[2])} 至 ${md(r.window[4])} 复核。剩余天数暂无模型估计。结果${esc(r.result||'待复核')}。</p>`;
-  }
-
   // Month cells are equal. The position within each month follows its actual length.
   function position(date) {
     const [y,m,day]=date.split('-').map(Number);
@@ -379,7 +358,6 @@
         <div class="axis year-grid"><span>主线</span>${months}<span>观察区间 · 交易日</span></div>`;
       root.append(...rows);
       root.insertAdjacentHTML('beforeend','<p class="note">据同期报道，从本轮爆发计至集中退潮，结束待核的计至末次观察。仅展示部分行情，不用于计算命中率。</p>');
-      current(d);
     } catch {
       root.innerHTML='<p class="note">年度观察暂时无法核对。<button type="button">重新读取</button></p>';
       root.querySelector('button').onclick=annual;

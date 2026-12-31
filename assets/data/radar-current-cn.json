@@ -1,0 +1,81 @@
+{
+  "schema": "radar.current/1",
+  "market": "CN",
+  "zone": "Asia/Shanghai",
+  "records": [
+    {
+      "asOf": "2026-12-31T11:30:00+08:00",
+      "issuedAt": "2026-12-31T14:31:26+08:00",
+      "method": "archive/1",
+      "status": "verified",
+      "validUntil": "2026-12-31T15:00:00+08:00",
+      "source": "https://github.com/Yeoninm/Yeoninm.github.io/commit/b04ab5e2ca68ab656af5844b284c38137ab078bd",
+      "change": null,
+      "core": [],
+      "watch": [],
+      "context": "网络安全 / AI 安全高位延续，再次扩散。中新赛克、吉大正元午间 3 连板，天融信 12 天 7 板。"
+    },
+    {
+      "asOf": "2026-12-31T15:00:00+08:00",
+      "context": "天融信、中新赛克、吉大正元收盘均涨停。",
+      "source": "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002212,day,2026-12-01,2027-01-01,60,",
+      "method": "manual/1",
+      "status": "verified",
+      "core": [
+        {
+          "id": "cn-security",
+          "name": "网络安全 / AI 安全",
+          "stage": "高位延续",
+          "why": "银企直联风险预警推高了对网络防护的关注，天融信收盘录得 12 天 7 板。",
+          "link": "https://finance.eastmoney.com/a/202612303967836375.html",
+          "representatives": [
+            {
+              "role": "产业核心",
+              "name": "天融信",
+              "link": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-04-24/3445f9be-e36f-4ea7-888e-33236c505838.PDF#page=11"
+            },
+            {
+              "role": "资金龙头",
+              "name": "中新赛克",
+              "link": "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002912,day,2026-12-01,2027-01-01,60,"
+            },
+            {
+              "role": "资金龙头",
+              "name": "吉大正元",
+              "link": "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz003029,day,2026-12-01,2027-01-01,60,"
+            }
+          ],
+          "first": "2026-12-31T11:42:07+08:00",
+          "record": "https://github.com/Yeoninm/Yeoninm.github.io/commit/c3dcc980c2009fd851076ed220e715c43f793c18",
+          "burst": "2026-12-17",
+          "days": 11,
+          "lag": 10,
+          "review": {
+            "at": "2026-12-31T14:03:21+08:00",
+            "method": "人工研判 v1",
+            "outlook": "节后首周有望接力",
+            "window": [
+              "2027-01-04",
+              "2027-01-05",
+              "2027-01-06",
+              "2027-01-07",
+              "2027-01-08"
+            ],
+            "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8245947078",
+            "result": null
+          },
+          "alertedAt": null
+        }
+      ],
+      "watch": [],
+      "change": {
+        "type": "延续",
+        "fact": "午间到收盘，中新赛克、吉大正元都守住了 3 连板。",
+        "link": "https://www.cls.cn/detail/2578201",
+        "from": "2026-12-31T14:31:26+08:00"
+      },
+      "issuedAt": "2026-12-31T15:24:57+08:00",
+      "validUntil": "2027-01-04T15:00:00+08:00"
+    }
+  ]
+}

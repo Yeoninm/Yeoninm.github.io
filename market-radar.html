@@ -3,7 +3,7 @@ layout: default
 title: 市场主线雷达
 ---
 <link rel="stylesheet" href="./assets/css/year-archive.css">
-<link rel="stylesheet" href="./assets/radar.css?v=5">
+<link rel="stylesheet" href="./assets/radar.css?v=6">
 <main id="radar" lang="zh-CN">
   <h2>市场主线雷达</h2>
   <nav aria-label="切换市场">
@@ -11,27 +11,11 @@ title: 市场主线雷达
     <button type="button" data-market="US" aria-controls="us" aria-pressed="false">美股</button>
     <button type="button" data-market="CRYPTO" aria-controls="crypto" aria-pressed="false">Crypto</button>
   </nav>
-  <noscript>请启用 JavaScript 查看收盘快照并切换市场。</noscript>
+  <noscript>请启用 JavaScript 查看主线、回放与收盘快照。</noscript>
   <section id="cn" aria-label="A 股">
-    <article class="outlook" aria-label="盘中观察">
-      <p class="muted"><time datetime="2026-12-31T11:30:00+08:00">2026-12-31 11:30</time> 北京时间 · 人工盘中观察</p>
-      <h3>网络安全 / AI 安全</h3>
-      <p class="phase">高位延续 · 再次扩散</p>
-      <dl class="life">
-        <div><dt>雷达首次记录</dt><dd>12/31 <small>人工</small></dd></div>
-        <div><dt>本轮已核实爆发</dt><dd>12/17</dd></div>
-        <div><dt>已持续 <small>含盘中</small></dt><dd>第 11 个交易日</dd></div>
-        <div><dt>预计剩余<small>（主观）</small></dt><dd>节后首周有望接力</dd></div>
-      </dl>
-      <p class="lead-fact"><a href="https://www.cls.cn/detail/2578201">午间十余股涨停</a>，中新赛克、吉大正元 3 连板，天融信 12 天 7 板。</p>
-      <details class="method">
-        <summary>时间依据与复核窗口</summary>
-        <div class="basis">
-          <p><a href="https://finance.eastmoney.com/a/202611303942635726.html">11/30 初步走强</a>，<a href="https://finance.sina.com.cn/stock/s/2026-12-17/doc-inkemyvf1508532.shtml">12/17 集中爆发</a>，<a href="https://finance.eastmoney.com/a/202612213960116077.html">12/21 再扩散</a>。12/31 首次人工记录，较爆发晚 10 个交易日。</p>
-          <p>节后前 3–5 个交易日复核。尚无模型估算的剩余交易日。</p>
-        </div>
-      </details>
-    </article>
+    <div class="outlook" data-current="CN" aria-live="polite">
+      <p class="muted">正在核对最新判断…</p>
+    </div>
     <section id="replay-cn" class="annual" aria-label="历史主线回放">
       <h3>2026 年主线演变</h3>
       <div class="year-body"><p class="note">正在读取历史市场观察…</p></div>
@@ -47,7 +31,7 @@ title: 市场主线雷达
     </details>
     <details class="method">
       <summary>数据来源与计算口径</summary>
-      <p>盘中观察根据所列公开报道整理，点击日期可查看出处。板块榜按收盘数据独立更新。</p>
+      <p>当前判断依据同期报道和公开行情，由人工核对。资金龙头按连板表现标识，产业核心按主营业务标识。收盘榜独立更新。</p>
       <p>比较对象为同一日可评分的 A 股板块。综合分按涨幅、上涨广度和资金流入的百分位加权。近 5 日占 40%，近 20 日占 25%，当日占 15%，上涨广度与每只成分股的 5 日净流入各占 10%。</p>
       <p>“新启动观察”是当日筛选结果，首次入榜时间需另行核对。持续走强要求近 5 日和近 20 日涨幅都进入前 20%，且近 5 日为正。名次变化相对上一份可比快照，向上表示名次提升。相近名称可能有成分重叠。</p>
       <p>表中合并快照各榜已公开的非风格板块，按板块链接去重，综合名次可能不连续。板块近 5 日和 20 日沿用来源口径，日期可能有缺口，仅作筛查。个股榜按中财网的复权区间计算。</p>
@@ -59,7 +43,9 @@ title: 市场主线雷达
     </details>
   </section>
   <section id="us" aria-label="美股" hidden>
-    <div class="outlook"><p class="muted">美股 · 纽约时间</p><h3>数据待接入</h3></div>
+    <div class="outlook" data-current="US" aria-live="polite">
+      <p class="muted">正在核对最新判断…</p>
+    </div>
     <section id="replay-us" class="annual" aria-label="历史主线回放">
       <h3>2026 年主线演变</h3>
       <div class="year-body"><p class="note">年度叙事待核实 · 行业组合截至 2026-05-29</p></div>
@@ -70,7 +56,9 @@ title: 市场主线雷达
     </section>
   </section>
   <section id="crypto" aria-label="Crypto" hidden>
-    <div class="outlook"><p class="muted">Crypto · UTC 自然日</p><h3>数据待接入</h3></div>
+    <div class="outlook" data-current="CRYPTO" aria-live="polite">
+      <p class="muted">正在核对最新判断…</p>
+    </div>
     <section id="replay-crypto" class="annual" aria-label="历史主线回放">
       <h3>2026 年主线演变</h3>
       <div class="year-body"><p class="note">年度叙事待核实 · 现货样本截至 2026-05-23</p></div>
@@ -83,4 +71,5 @@ title: 市场主线雷达
   <footer>仅供研究</footer>
 </main>
 <script src="./assets/radar.js?v=4"></script>
-<script src="./assets/radar-history.js?v=2"></script>
+<script src="./assets/radar-current.js?v=1"></script>
+<script src="./assets/radar-history.js?v=3"></script>
