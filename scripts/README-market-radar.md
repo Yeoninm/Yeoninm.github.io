@@ -60,3 +60,17 @@ python3 -B scripts/radar_study.py --cache /tmp/radar-20261230 --output /tmp/rada
 | signals | 当日新信号列表，元素含稳定的 code 和 signal_id。用 signal_id(doc, code) 对 schema、scope 四字段、session、code 的紧凑 JSON 数组取 SHA-256 前 32 位十六进制。重复、缺失、错码都保留上次有效状态。合法空数组表示无提醒 |
 
 `replay` 只接收本地固定池 rs-1 结果，拒绝名单变化，不升级为正式数据。保留首次观察、首次重点入选和实际送达各自的时间与版本。任何显示记录均不能推断已发通知。G2-01 的 `choose` 在同主题与当时成分证据均吻合时共享冷却，迟到修订不回写，证据不足标待核。按代码的主实验保持独立。
+
+## L4 本地接单器试运行
+
+```sh
+python3 -B -m unittest discover -s scripts -p test_radar_inbox.py
+python3 -B scripts/radar_inbox.py --dry-run --immediate
+python3 -B scripts/radar_inbox.py --dry-run
+python3 -B scripts/radar_inbox.py --dry-run --pause
+python3 -B scripts/radar_inbox.py --dry-run --resume
+```
+
+每次执行只检查一次。启动或交接用 --immediate，仍尊重失败退避。普通调用按距上次检查的时间判断是否到期，默认开发期 2 小时。仅集中联调用 --phase integration 10 分钟，结束恢复默认。Dot 在 #1 明确稳定阶段后用 --phase stable 6 小时。此程序不安装调度器，不唤醒模型，不执行工单中的命令，也不写 GitHub。实际认领仍由当前工程会话在 #2 留言。后台与实际执行需另行确认。
+
+只读指定仓库四单，核对 origin、当前工程分支、本机已知输入提交、#2 所有者身份、派单 ID、评论 ID 和未变更时间。未知任务及修订留待人工核准登记，不能从 Issue 扩权。已有人回执的任务跳过。仅在本地模拟一次固定校验，模拟 ready 不代表工程完成。试运行状态保存在仓库外的 ~/.radar-inbox/dry.sqlite，可用 --state 指定独立私有目录。记录仅含时间、任务与版本、状态、次数和下次时间。SQLite 写锁串行去重，进程中止自动回滚未完成的模拟。离线与权限错误 5 分钟起指数退避，连续 5 次暂停，单任务失败 3 次暂停。--resume 手动恢复。定时读取若启用还需可用的本机环境与网络。
