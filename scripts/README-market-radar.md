@@ -162,3 +162,21 @@ python3 -B scripts/radar_current.py --market CN --entry "$LAB/new-public-entry.j
 python3 -B -m unittest discover -s scripts -p test_radar_current.py
 node --check assets/radar-current.js
 ```
+
+## L7 P1 价格区间与历史观察
+
+- `radar-basket-cn.json` 是独立的归一化价格参照，与当前判断的市场、叙事 ID、代表名单、爆发日、首次实际记录和观察日期逐项匹配。日期不符或价格未齐时停止显示这条曲线，保留判断。12 月 31 日的代表股来自[当天午报](https://www.cls.cn/detail/2578201)。以未复权收盘价计算每日等权价格指数，比较沪深 300 收盘表现。名单在爆发后才确定，历史表现包含事后选择，涨停时也可能无法成交，不能作投资组合实绩。
+- 预热、爆发和发现有三个不同起点。图从预热首日归零。sinceBurst 用已核实爆发日收盘，sinceRecord 用不早于首次人工记录的首个市场收盘。实际预警另属 Dot，未核实时不生成预警后收益。各段分别重置累计收益与历史高点。最大回撤为区间内收盘价格相对截至当日最高收盘的最小变化。至少需要两个收盘点，单点时数值为 null。首次记录当日的收盘只能确定基点。
+- `radar-narratives-{cn,us,crypto}.json` 的每个观察区间增加 sinceBurst。计算截止日取末次有证据的观察和价格归档中的较早一日，剔除前后参考点。以基点整数存储涨跌、最大回撤及相对固定基准的差值。中国板块、美股行业和加密资产分别对照同期完整的通达信板块、Fama/French 49 个行业及 11 种现货的中位数。美股存储例外，SNDK、MU、WDC、STX 每日等权对照 SPY。现货日线来自 Coin Metrics（CC BY-NC 4.0），US 与 Crypto 原始归档分别截至 2026-05-29 和 2026-05-23。当前人工观察有独立的新时点，不能拿旧代理数据补齐实时区间。
+- 2026 年视图默认最新在上，近 3 月对应本版年度最后三个月。各市场只列有当时出处且能重建价格的部分观察。没有发现证据的历史观察不填写首次雷达记录、提前量或送达。空白月份没有覆盖。现有 12 条叙事、13 个观察区间不构成命中率分母。
+
+在仓库外使用已核验的 L3 输入及只读的腾讯公开行情缓存。以下为本版固定观察窗口的离线复核，不能作为定时日更。原始行情与新目录均留在本机。
+
+```sh
+python3 -B scripts/radar_basket.py --inputs "$LAB/quotes" --output "$LAB/basket-check.json"
+python3 -B scripts/radar_narratives.py --inputs "$LAB/inputs" --output "$LAB/year-cn-check"
+python3 -B scripts/radar_overseas.py --inputs "$LAB/inputs" --quotes "$LAB/quotes" --output "$LAB/year-overseas-check"
+python3 -B scripts/verify_prices.py
+```
+
+价格缓存采用 [腾讯日线](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002212,day,2026-11-16,2027-01-01,70,)的未复权响应。A 股文件名为 bar-代码.json，含 sz002212、sz002912、sz003029、sh000300。会同该日收盘后独立获取的 [cn-quotes](https://qt.gtimg.cn/q=sz002912,sz003029,sz002212,sh000300) 核对昨收与收盘价。实时响应随时间滚动，时点不符时保留已有摘要。美股存储用 jan-代码.json，四股使用 .OQ，SPY 用 .AM，查询自 2025-12-24 至 2026-01-17 的 60 条上限日线。未公开原始缓存时可直接用公开摘要和合成边界测试核对日期、重定基准、回撤与缺口。

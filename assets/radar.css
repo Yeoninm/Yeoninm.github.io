@@ -164,7 +164,7 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .story summary small, #radar .ranges span { display:block }
 #radar .story-name small { margin-left:11px }
 #radar .ranges { font-size:13px; line-height:1.65; font-variant-numeric:tabular-nums }
-#radar .band { height:34px; position:relative; background:linear-gradient(to right,var(--rule) 1px,transparent 1px) 0 center / calc(100% / 12) 14px repeat-x }
+#radar .band { height:34px; position:relative; background:linear-gradient(to right,var(--rule) 1px,transparent 1px) 0 center / var(--month-width,8.333%) 14px repeat-x }
 #radar .band::before { content:""; position:absolute; left:0; right:0; top:50%; background:var(--rule); height:1px }
 #radar .run { position:absolute; top:calc(50% - 3px); height:6px; background:var(--blue) }
 #radar .run.unknown { background:var(--axis) }
@@ -223,4 +223,24 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
   #radar .outlook .judgment .phase { font-size:15px }
   #radar .outlook .why, #radar .outlook .difference { font-size:14px }
   #radar .issued, #radar .outlook .stamp { font-size:12px }
+}
+
+#radar .year-filter { display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; margin:6px 0 12px; font-size:14px }
+#radar .year-filter span { margin-right:auto; color:var(--muted) }
+#radar .basket { margin:14px 0 10px; max-width:640px }
+#radar .basket .legend { margin:0 0 2px; font-size:12px; gap:2px 16px }
+#radar .basket .legend small { color:var(--muted); font-size:12px }
+#radar .mini { max-width:400px }
+#radar .mini svg { width:100% }
+#radar .mini circle { fill:var(--blue) }
+#radar .mini text { font-size:10px }
+#radar .window-results { display:flex; flex-wrap:wrap; font-size:13px; line-height:1.8; gap:2px 20px; margin-top:3px }
+#radar .window-results span { display:inline-block }
+#radar .basket .method summary { font-weight:400; font-size:14px; color:var(--blue) }
+#radar .basket-day { font-variant-numeric:tabular-nums }
+#radar .basket details { margin-top:6px }
+@media(max-width:440px) {
+  #radar .year-filter { gap:2px 12px; font-size:13px }
+  #radar .window-results { font-size:12px }
+  #radar .basket .legend { gap:2px 10px }
 }

@@ -1,0 +1,190 @@
+{
+  "schema": "observations/1",
+  "market": "CRYPTO",
+  "year": 2026,
+  "through": "2026-05-23",
+  "stories": [
+    {
+      "name": "以太坊与 ETF 资金",
+      "code": "ETH",
+      "proxy": "ETH",
+      "waves": [
+        {
+          "start": "2026-03-16",
+          "last": "2026-03-19",
+          "days": 4,
+          "state": "unknown",
+          "first": null,
+          "lag": null,
+          "facts": [
+            {
+              "day": "2026-03-16",
+              "kind": "burst",
+              "detail": "现货 ETF 需求升温，ETH 涨势超过 BTC。",
+              "links": [
+                "https://www.coindesk.com/markets/2026/03/16/ether-surges-10-leading-crypto-rebound-as-etf-demand-bitmine-buying-pick-up"
+              ]
+            },
+            {
+              "day": "2026-03-19",
+              "kind": "pullback",
+              "detail": "以太坊 ETF 净流入中断，ETH 随市场回落。",
+              "links": [
+                "https://www.theblock.co/news/markets/2026-03-19-bitcoin-ether-etfs-snap-week-long-inflow-streaks-with-219-million-usd-outflow-394323"
+              ]
+            }
+          ],
+          "dates": [
+            "2026-03-11",
+            "2026-03-12",
+            "2026-03-13",
+            "2026-03-14",
+            "2026-03-15",
+            "2026-03-16",
+            "2026-03-17",
+            "2026-03-18",
+            "2026-03-19",
+            "2026-03-20",
+            "2026-03-21",
+            "2026-03-22",
+            "2026-03-23",
+            "2026-03-24"
+          ],
+          "move": [
+            0,
+            113,
+            177,
+            197,
+            594,
+            1438,
+            1301,
+            704,
+            400,
+            442,
+            335,
+            12,
+            449,
+            493
+          ],
+          "rel": [
+            0,
+            88,
+            76,
+            78,
+            250,
+            678,
+            659,
+            489,
+            361,
+            334,
+            365,
+            312,
+            388,
+            391
+          ],
+          "sinceBurst": {
+            "until": "2026-03-19",
+            "change": -907,
+            "excess": -135,
+            "dd": -907
+          }
+        }
+      ]
+    },
+    {
+      "name": "XRP 与 ETF 交易升温",
+      "code": "XRP",
+      "proxy": "XRP",
+      "waves": [
+        {
+          "start": "2026-01-05",
+          "last": "2026-01-08",
+          "days": 4,
+          "state": "unknown",
+          "first": null,
+          "lag": null,
+          "facts": [
+            {
+              "day": "2026-01-05",
+              "kind": "burst",
+              "detail": "XRP 放量突破，领涨主流币。",
+              "links": [
+                "https://www.coindesk.com/markets/2026/01/05/xrp-s-9-surge-leads-crypto-as-bitcoin-climbs-to-6-week-high-near-usd95-000"
+              ]
+            },
+            {
+              "day": "2026-01-06",
+              "kind": "rise",
+              "detail": "XRP 相关 ETF 交易活跃，币价盘中冲高。",
+              "links": [
+                "https://www.coindesk.com/markets/2026/01/06/xrp-rockets-11-to-nearly-usd2-40-as-ripple-linked-etfs-see-highest-trading-volumes"
+              ]
+            },
+            {
+              "day": "2026-01-08",
+              "kind": "pullback",
+              "detail": "XRP 回落，跌幅大于多数主流币。",
+              "links": [
+                "https://www.coindesk.com/markets/2026/01/08/bitcoin-ether-ease-after-early-january-pop-as-markets-price-fed-cuts"
+              ]
+            }
+          ],
+          "dates": [
+            "2025-12-31",
+            "2026-01-01",
+            "2026-01-02",
+            "2026-01-03",
+            "2026-01-04",
+            "2026-01-05",
+            "2026-01-06",
+            "2026-01-07",
+            "2026-01-08",
+            "2026-01-09",
+            "2026-01-10",
+            "2026-01-11",
+            "2026-01-12",
+            "2026-01-13"
+          ],
+          "move": [
+            0,
+            202,
+            918,
+            963,
+            1357,
+            2800,
+            2519,
+            1785,
+            1556,
+            1379,
+            1349,
+            1239,
+            1153,
+            1755
+          ],
+          "rel": [
+            0,
+            -123,
+            90,
+            0,
+            0,
+            611,
+            550,
+            368,
+            368,
+            263,
+            269,
+            191,
+            205,
+            410
+          ],
+          "sinceBurst": {
+            "until": "2026-01-08",
+            "change": -972,
+            "excess": -540,
+            "dd": -972
+          }
+        }
+      ]
+    }
+  ]
+}

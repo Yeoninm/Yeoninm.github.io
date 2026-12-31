@@ -82,9 +82,9 @@ OBSERVATIONS = [
 ]
 
 
-def wave(prices, code, facts, first=None):
+def wave(prices, code, facts, first=None,calendar=DAYS):
     dates = [f['day'] for f in facts]
-    if (dates != sorted(set(dates)) or any(d not in DAYS or int(d[:4]) != YEAR for d in dates)
+    if (dates != sorted(set(dates)) or any(d not in calendar or int(d[:4]) != YEAR for d in dates)
             or any(not link.startswith('https://') for f in facts for link in f['links'])):
         raise ValueError('bad observation')
     start, = (f['day'] for f in facts if f['kind']=='burst')
@@ -92,17 +92,25 @@ def wave(prices, code, facts, first=None):
     if any(f['kind']=='end' for f in facts[:-1]) or (first and (first > last or last != AS_OF[:10])):
         raise ValueError('bad boundary')
     state = 'ended' if facts[-1]['kind']=='end' else ('live' if first else 'unknown')
-    lag = DAYS.index(first)-DAYS.index(start) if first else None
+    lag = calendar.index(first)-calendar.index(start) if first else None
     # Include warm-up before the earliest source and follow-up only up to the archive cut.
     lo = max(0, prices.index.searchsorted(dates[0])-5)
     hi = min(len(prices), prices.index.searchsorted(last,side='right')+5)
     chart_dates = prices.index[lo:hi].strftime('%Y-%m-%d').tolist()
     if len(chart_dates)<2 or start not in chart_dates:
         raise ValueError('missing history')
-    move,rel,_ = measure(prices.values,prices.columns.get_loc(code),lo,hi-1)
-    return dict(start=start, last=last, days=DAYS.index(last)-DAYS.index(start)+1,
+    col=prices.columns.get_loc(code)
+    move,rel,_ = measure(prices.values,col,lo,hi-1)
+    # Reset the return and the running peak at the verified breakout. Exclude follow-up.
+    left=lo+chart_dates.index(start)
+    right=min(hi-1,prices.index.searchsorted(last,side='right')-1)
+    outcome=None
+    if right>left:
+        gain,extra,dd=measure(prices.values,col,left,right)
+        outcome=dict(until=chart_dates[right-lo],change=bp(gain[-1]),excess=bp(extra[-1]),dd=dd)
+    return dict(start=start, last=last, days=calendar.index(last)-calendar.index(start)+1,
                 state=state, first=first, lag=lag, facts=facts, dates=chart_dates,
-                move=[bp(v) for v in move], rel=[bp(v) for v in rel])
+                move=[bp(v) for v in move], rel=[bp(v) for v in rel],sinceBurst=outcome)
 
 
 def build(folder):
