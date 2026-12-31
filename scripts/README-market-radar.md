@@ -2,9 +2,9 @@
 
 ## 线上与交接
 
-线上使用 Limin’Log 的默认模板。页面只请求 `assets/data/market-radar.json` 的 V1 公开快照。默认展示新信号、持续走强和相对强度，个股和历史按需展开。5 日和 20 日涨幅沿用提供方口径，存在交易日缺口。快照日期或结构无法核对时显示错误。没有数据时不从研究报告填值。
+线上使用 Limin’Log 的默认模板。当前主线、历史观察、候选回放与 V1 公开快照独立读取。V1 榜单仅作折叠证据。5 日和 20 日涨幅沿用提供方口径，存在交易日缺口。快照日期或结构无法核对时显示错误。没有数据时不从研究报告填值。
 
-Dot 继续按 main 的 V1 方法维护唯一的每日文件。本分支不向网页提供行情，不可把本分支脚本替换到生产。每次启动、续接、交接前后检查 [总入口](https://github.com/Yeoninm/Yeoninm.github.io/issues/1)、[工程](https://github.com/Yeoninm/Yeoninm.github.io/issues/2)、[运行](https://github.com/Yeoninm/Yeoninm.github.io/issues/3)、[研究](https://github.com/Yeoninm/Yeoninm.github.io/issues/4) 及最新评论。只在 #2 记录认领、阻塞和验收状态变化。私有数据和报告留在仓库外。
+Dot 继续按 main 的 V1 方法维护唯一的每日文件。当前判断与历史展示按已授权的版本单独发布，不替换日更脚本。每次启动、续接、交接前后检查 [总入口](https://github.com/Yeoninm/Yeoninm.github.io/issues/1)、[工程](https://github.com/Yeoninm/Yeoninm.github.io/issues/2)、[运行](https://github.com/Yeoninm/Yeoninm.github.io/issues/3)、[研究](https://github.com/Yeoninm/Yeoninm.github.io/issues/4) 及最新评论。只在 #2 记录认领、阻塞和验收状态变化。私有数据和报告留在仓库外。
 
 ## 本地影子运行
 
@@ -146,4 +146,19 @@ cmp "$LAB/display-year/radar-narratives-cn.json" assets/data/radar-narratives-cn
 python3 -B scripts/verify_narratives.py
 python3 -B scripts/verify_history.py
 node --check assets/radar-history.js
+```
+
+## L7 P0 三市场当前判断
+
+[工作单](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8247065603)。每个市场单独读取 `assets/data/radar-current-{cn,us,crypto}.json`。L6-R2 的年表继续用于历史观察，首页不再依赖年表或 HTML 内的人工正文。Dot 的 V1 日更、发信和回放均不写当前判断。没有启动新定时器。
+
+- `radar.current/1` 以 market、zone 和只追加的 records 组成。上海、纽约、UTC 分别记录真实的 asOf、issuedAt 和 validUntil。前两者分别为证据截点、生成判断时间，均不代指送达。日线在下个计划收盘后过期，盘中在当次收盘过期，加密滚动观察在下个 UTC 零点过期。时间基准按 radar_core 日历，纽约按常规 16 时保守截止。
+- `archive/1` 仅保留 b04ab5e 的午间原始判断与提交时间供核对。新数据为 `manual/1`，需有可核实的市场证据与出处。主线最多 3 条，按编辑核实的优先级排序，最多 2 条独立早期观察。相同 id 或同名不重复。尚无 G4 模型结论。产业核心核实主营，资金龙头按连板表现，未推断净流入。首次人工核心记录、预警送达与候选回放分开。首次无比较基线时 change 为空，后续仅与上条真实记录的 issuedAt 匹配才允许写变化。
+- 公开依据来自[沪深行情](https://gu.qq.com/)与文中所列公告和市场报道、[美股收盘](https://finance.eastmoney.com/a/202612313968510162.html)、[币安公开现货接口](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only)及同期报道。滚动 24 小时按接口实际截止时间展示，仅核对可验证样本。原始响应及非公开跟踪池均留在本机。
+- 工程端只在独立目录更新已核实的一份公开摘要。先复制该市场已发布文件，新增条目可参考最后一条记录，省略 issuedAt、validUntil，脚本自动填写。失败、过期、同一观察重复或时间倒退均拒绝写入。浏览器按市场保留最近验证成功的公开数据，失败显示旧时点与重试；从未读到时显示缺口。禁止将原始行情、私有设置或告警数据作为条目。
+
+```sh
+python3 -B scripts/radar_current.py --market CN --entry "$LAB/new-public-entry.json" --directory "$LAB/current"
+python3 -B -m unittest discover -s scripts -p test_radar_current.py
+node --check assets/radar-current.js
 ```

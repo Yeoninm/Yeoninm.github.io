@@ -1,0 +1,26 @@
+{
+  "schema": "radar.current/1",
+  "market": "CRYPTO",
+  "zone": "UTC",
+  "records": [
+    {
+      "asOf": "2026-12-31T07:23:10+00:00",
+      "context": "币安现货近 24 小时，BTC 上涨 5.0%。",
+      "source": "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22DASHUSDT%22,%22ZECUSDT%22%5D",
+      "method": "manual/1",
+      "status": "verified",
+      "core": [],
+      "watch": [
+        {
+          "id": "crypto-privacy",
+          "name": "隐私币",
+          "why": "DASH、ZEC 近 24 小时分别涨 13.7%、11.2%，均跑赢 BTC。",
+          "link": "https://www.coindesk.com/markets/2026/12/31/bitcoin-jumps-above-usd51-000-and-zec-and-dash-steal-the-show"
+        }
+      ],
+      "change": null,
+      "issuedAt": "2026-12-31T07:24:57+00:00",
+      "validUntil": "2027-01-01T00:00:00+00:00"
+    }
+  ]
+}

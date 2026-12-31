@@ -71,12 +71,13 @@ class Annual(unittest.TestCase):
         with self.assertRaises(ValueError):
             wave(prices,'A',[fact('2026-12-27','burst','C','123')])
 
-    def test_html_fallback(self):
+    def test_html_separates_current_from_history(self):
         page = (ROOT/'market-radar.html').read_text(encoding='utf-8')
-        for value in (AS_OF,CORE['name'],CORE['stage'],CORE['review']['outlook'],
-                      '12/31','12/17','第 11 个交易日','3–5 个交易日','含盘中'):
-            self.assertIn(value,page)
+        self.assertNotIn(CORE['name'],page)
+        self.assertNotIn(AS_OF,page)
+        self.assertIn('radar-current.js',page)
         for key,count in (('cn',635),('us',391),('crypto',253)):
+            self.assertIn('data-current="'+key.upper()+'"',page)
             self.assertIn('id="replay-'+key+'"',page)
             self.assertIn(str(count)+' 段',page)
         self.assertNotIn('class="replay" open',page)

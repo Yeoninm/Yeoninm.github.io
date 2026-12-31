@@ -1,0 +1,127 @@
+// Independent public assessments. Neither a V1 ranking nor a replay can set a live leader.
+(() => {
+  'use strict';
+  const clocks={CN:['Asia/Shanghai','北京时间'],US:['America/New_York','纽约时间'],CRYPTO:['UTC','UTC']};
+  const stages=new Set(['启动','增强','延续','高位延续','分化','接力','退潮','结束']);
+  const words=x=>typeof x==='string'&&x.trim().length>0&&x.length<=180;
+  const url=u=>typeof u==='string'&&/^https:\/\/[^/\s]+\//.test(u);
+  const link=(u,title)=>'<a href="'+esc(u)+'">'+esc(title)+'</a>';
+  const clock=(value,market)=>{
+    if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(value))return false;
+    const date=new Date(value);
+    if(!Number.isFinite(+date))return false;
+    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:clocks[market][0],hourCycle:'h23',
+      year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(date);
+    const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+    return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second===value.slice(0,19);
+  };
+  const date=d=>d.slice(5,10).replace('-','/');
+  const time=d=>d.slice(0,16).replace('T',' ');
+  const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d).toISOString().startsWith(d);
+  function validCore(s,r,key) {
+    const reps=s.representatives,v=s.review;
+    return stages.has(s.stage)&&clock(s.first,key)&&Date.parse(s.first)<=Date.parse(r.issuedAt)&&url(s.record)&&
+      validDay(s.burst)&&s.burst<=r.asOf.slice(0,10)&&Number.isSafeInteger(s.days)&&s.days>0&&
+      Number.isSafeInteger(s.lag)&&s.lag<s.days&&s.alertedAt===null&&
+      Array.isArray(reps)&&[2,3].includes(reps.length)&&new Set(reps.map(x=>x.name)).size===reps.length&&
+      reps.every(x=>words(x.name)&&url(x.link)&&['资金龙头','产业核心'].includes(x.role))&&
+      new Set(reps.map(x=>x.role)).size===2&&
+      (v===null||(clock(v.at,key)&&Date.parse(v.at)<=Date.parse(r.issuedAt)&&words(v.method)&&words(v.outlook)&&
+        v.window.length===5&&v.window.every((d,i)=>validDay(d)&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
+  }
+
+  function check(doc,key) {
+    if(doc.schema!=='radar.current/1'||doc.market!==key||doc.zone!==clocks[key][0]||
+       !Array.isArray(doc.records)||!doc.records.length)throw Error('wrong market');
+    let prev=null;
+    for(const r of doc.records){
+      if(r.status!=='verified'||![r.asOf,r.issuedAt,r.validUntil].every(x=>clock(x,key))||
+         Date.parse(r.asOf)>Date.parse(r.issuedAt)||Date.parse(r.issuedAt)>Date.now()||
+         Date.parse(r.validUntil)<=Date.parse(r.asOf)||!words(r.context)||!url(r.source)||
+         !Array.isArray(r.core)||!Array.isArray(r.watch)||r.core.length>3||r.watch.length>2||
+         (prev&&(Date.parse(r.issuedAt)<=Date.parse(prev.issuedAt)||Date.parse(r.asOf)<=Date.parse(prev.asOf))))
+        throw Error('bad or out-of-order observation');
+      if(r.method==='archive/1'&&!prev&&!r.core.length&&!r.watch.length&&r.change===null){prev=r;continue}
+      const all=[...r.core,...r.watch],delta=r.change;
+      if(r.method!=='manual/1'||new Set(all.map(x=>x.id)).size!==all.length||
+         new Set(all.map(x=>x.name)).size!==all.length||
+         all.some(x=>!/^[a-z0-9-]{1,48}$/.test(x.id)||!words(x.name)||!words(x.why)||!url(x.link))||
+         r.core.some(s=>!validCore(s,r,key))||
+         (delta!==null&&(!prev||delta.from!==prev.issuedAt||!stages.has(delta.type)||!words(delta.fact)||!url(delta.link))))
+        throw Error('invalid evidence');
+      prev=r;
+    }
+    if(prev.method!=='manual/1')throw Error('no current record');
+    return {row:prev,previous:doc.records.at(-2)};
+  }
+
+  function leader(s,r,key,changeLine='') {
+    const unit=key==='CRYPTO'?' 个 UTC 日':' 个交易日',v=s.review;
+    const lag=s.lag===0?'同日':(s.lag>0?'晚 ':'早 ')+Math.abs(s.lag)+unit;
+    const roles=['产业核心','资金龙头'].map(role=>'<span>'+role+'　'+
+      s.representatives.filter(x=>x.role===role).map(x=>link(x.link,x.name)).join('、')+'</span>').join('');
+    return `<article class="judgment" data-story="${s.id}">
+      <h3>${esc(s.name)} <span class="phase">${esc(s.stage)}</span></h3>
+      ${changeLine}
+      <dl class="life">
+        <div><dt>雷达首次记录</dt><dd>${date(s.first)} <small>${lag}</small></dd></div>
+        <div><dt>本轮已核实爆发</dt><dd>${date(s.burst)}</dd></div>
+        <div><dt>已持续${Date.parse(r.asOf)<Date.parse(r.validUntil)&&r.asOf.slice(0,10)===r.validUntil.slice(0,10)?'（含盘中）':''}</dt>
+          <dd>第 ${s.days}${unit}</dd></div>
+        <div><dt>预计剩余${v?'（主观）':''}</dt><dd>${v?esc(v.outlook):'待核实'}</dd></div>
+      </dl>
+      <p class="why">${esc(s.why)} ${link(s.link,'依据')}</p>
+      <p class="roles">${roles}</p>
+      <div class="current-curve"></div>
+      <details class="method"><summary>判断依据与时间</summary>
+        <p>${link(s.record,time(s.first)+' 首次人工记录')}，与本轮爆发相比${lag}。首次候选、回放发现待核，未核实实际送达。</p>
+        <p>${link(r.source,r.context)}</p>
+        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。前 3–5 个交易日仅供复核，${date(v.window[2])} 至 ${date(v.window[4])} 复查，尚无模型估算的剩余天数。</p>`:''}
+      </details>
+    </article>`;
+  }
+
+  function render(root,key,result,held) {
+    const {row:r,previous:prev}=result,stale=Date.now()>=Date.parse(r.validUntil);
+    const tag=held?'读取失败，保留上次有效判断':stale?'待更新 · 上次有效判断':'人工观察';
+    const change=r.change;
+    const sameDay=r.asOf.slice(0,10)===new Intl.DateTimeFormat('sv-SE',{timeZone:clocks[key][0]}).format(new Date());
+    const heading=stale||held?'上次变化':sameDay?'今天变化':'当日变化';
+    const comparison=change?`<p class="difference"><b>${heading}</b>　${link(change.link,change.type)} · ${esc(change.fact)}</p>`:'';
+    const first=r.core.length?leader(r.core[0],r,key,comparison):`<h3>暂无确认主线</h3>${comparison}<p>${link(r.source,r.context)}</p>`;
+    const earlier=prev?`<details class="method prior"><summary>上次观察 · ${time(prev.asOf)}</summary>
+      <p>${link(prev.source,prev.context)}</p><p class="muted">输出于 ${time(prev.issuedAt)} ${clocks[key][1]}</p></details>`:'';
+    root.innerHTML=`<p class="muted stamp">截至 ${time(r.asOf)} ${clocks[key][1]} · ${tag}</p>
+      ${first}${r.core.slice(1).map(s=>leader(s,r,key)).join('')}
+      ${r.watch.length?`<div class="watch"><h4>早期观察</h4>${r.watch.map(s=>`<p>${link(s.link,s.name)}　${esc(s.why)}</p>`).join('')}</div>`:''}
+      <div class="issued muted">判断生成于 ${time(r.issuedAt)} ${clocks[key][1]} · 人工核对</div>
+      ${earlier}`;
+    root.dataset.state=held?'held':stale?'stale':'verified';
+    root.dispatchEvent(new CustomEvent('radar-judgment',{bubbles:true,detail:r}));
+  }
+
+  async function load(root) {
+    const key=root.dataset.current,storageKey='radar.current/1/'+key;
+    let previous;
+    try {previous=check(JSON.parse(localStorage.getItem(storageKey)),key)} catch {}
+    try {
+      const res=await fetch('./assets/data/radar-current-'+key.toLowerCase()+'.json',{cache:'no-cache',signal:AbortSignal.timeout(12000)});
+      if(!res.ok)throw Error('unavailable');
+      const doc=await res.json(),current=check(doc,key);
+      if(previous&&(Date.parse(current.row.asOf)<Date.parse(previous.row.asOf)||
+         Date.parse(current.row.issuedAt)<Date.parse(previous.row.issuedAt)))throw Error('older than saved record');
+      render(root,key,current,false);
+      try {localStorage.setItem(storageKey,JSON.stringify(doc))} catch {}
+      return;
+    } catch {
+      if(previous)render(root,key,previous,true);
+      else root.innerHTML='<p class="muted">当前判断暂时无法核对。</p>';
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.textContent='重新读取';
+      retry.onclick=()=>{retry.disabled=true;load(root)};
+      root.append(retry);
+    }
+  }
+  document.querySelectorAll('#radar [data-current]').forEach(load);
+})();
