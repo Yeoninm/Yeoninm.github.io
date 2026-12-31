@@ -135,7 +135,10 @@ def follow(price,t,c,n):
 
 def count_hits(groups,selected):
     hits = groups[selected]
-    return int((hits>=0).sum()),np.unique(hits[hits>=0],return_index=True)
+    qualifying = np.flatnonzero(hits>=0)
+    ids,offsets = np.unique(hits[qualifying],return_index=True)
+    # Offsets are relative to successful rows. Re-map to the full chronological ledger.
+    return len(qualifying),(ids,qualifying[offsets])
 
 
 def paired(months,slots,counts,base):

@@ -72,6 +72,13 @@ class Prospective(unittest.TestCase):
         windows,(ids,indices) = count_hits(group,selected)
         self.assertEqual((windows,len(ids),indices.tolist()),(2,1,[0]))
 
+    def test_first_credit_keeps_original_month(self):
+        groups = np.array([[-1],[-1],[3],[3],[-1],[7]])
+        total,(ids,positions) = count_hits(groups,np.ones_like(groups,dtype=bool))
+        self.assertEqual((total,ids.tolist(),positions.tolist()),(3,[3,7],[2,5]))
+        y = paired(np.array(['a','a','b','b','c','c']),1,np.bincount(positions,minlength=6),np.zeros(6))
+        self.assertEqual(y['monthly'],{'a':[0,2],'b':[1,2],'c':[1,2]})
+
     def test_benchmark_and_ties(self):
         # The full median moves by 8%. Substituting a flat benchmark would give a false hit.
         r = pd.DataFrame([[.14]+[.08]*19])
