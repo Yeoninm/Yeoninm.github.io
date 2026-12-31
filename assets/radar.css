@@ -12,7 +12,10 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .outlook { max-width:720px; margin:24px 0 28px; line-height:1.75 }
 #radar .outlook h3 { font-size:24px; margin:8px 0 14px }
 #radar .outlook p { margin:10px 0 }
-#radar .outlook ul { padding-left:1.35em; margin-bottom:12px }
+#radar .outlook .phase { margin:-7px 0 18px; font-weight:600 }
+#radar .facts { padding:0; list-style:none; margin:0 }
+#radar .facts li { display:grid; grid-template-columns:3.5em 1fr; font-variant-numeric:tabular-nums }
+#radar #asof { white-space:nowrap; color:var(--muted); font-size:14px }
 #radar .outlook li+li { margin-top:8px }
 #radar #cn > details { padding:13px 0; border-top:1px solid var(--rule); margin:0 }
 #radar #cn > details > summary { color:var(--blue); font-weight:400 }

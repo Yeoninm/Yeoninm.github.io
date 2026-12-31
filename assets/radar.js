@@ -30,31 +30,6 @@ function fromHash() { selectMarket(location.hash.slice(1).toUpperCase()); }
 window.addEventListener('hashchange', fromHash);
 fromHash();
 
-// A V1 rank describes a screen. It cannot confirm a narrative, its stage, or a start date.
-function explain(data, all) {
-  const top = all[0];
-  const notes = ['已展示板块中，'+esc(top.name)+' 的综合分最高。'+
-    (data.history?.length === 1 ? '目前只有一天记录，无法判断强势能否延续。' :
-      '板块涨幅的起止日期仍需核对。')];
-  const names = new Map(all.map(r => [r.id,r.name]));
-  const byStock = new Map();
-  for (const leader of data.leaders || []) {
-    const first = leader.stocks?.[0];
-    if (leader.status !== 'ok' || !names.has(leader.id) || !first?.code || !first.name) continue;
-    if (!byStock.has(first.code)) byStock.set(first.code, {name:first.name, boards:new Set()});
-    byStock.get(first.code).boards.add(names.get(leader.id));
-  }
-  const shared = [...byStock.values()].sort((a,b) => b.boards.size-a.boards.size)[0];
-  if (shared?.boards.size > 1) {
-    const boards = [...shared.boards].slice(0,3).map(esc).join('、');
-    notes.push(boards+' 的首位领涨股都是'+esc(shared.name)+'。同一只股票重复出现，无法证明行情已扩散。');
-  } else {
-    notes.push('缺少可核实的成分记录，无法确认有多少相关公司同步走强。');
-  }
-  return '<h3>暂无明确叙事</h3><ul>'+notes.map(n=>'<li>'+n+'</li>').join('')+'</ul>'+
-    '<p>还需核实相关公司的共同业务和推动行情的具体事件。</p>';
-}
-
 function snapshotTime(data) {
   const close = Date.parse(data.date+'T15:00:00+08:00');
   const checked = Date.parse(data.checked_at);
@@ -111,11 +86,10 @@ function render(data) {
   const all=[...byId.values()].sort((a,b)=>a.rank-b.rank);
   if(!all.length || all.length>data.scored_count)throw Error('Invalid coverage');
   const hasChanges=all.some(r=>Number.isInteger(r.rank_delta));
-  $('context').textContent=context;
-  $('conclusion').innerHTML=explain(data,all);
+  $('asof').textContent=' · '+data.date+' 收盘';
   const stages=['全部','新启动观察','持续走强','高位分化'];
   const controls=stages.map((s,i)=>'<button type="button" data-stage="'+s+'" aria-pressed="'+(i===0)+'">'+s+'</button>').join('');
-  $('root').innerHTML=note('当日有 '+data.scored_count+' 个可评分板块，合并公开榜单后展示 '+all.length+
+  $('root').innerHTML=note(esc(context))+note('当日有 '+data.scored_count+' 个可评分板块，合并公开榜单后展示 '+all.length+
     ' 个。'+(hasChanges?'':'暂无可比的上次排名。'))+
     '<section class="card"><div class="row"><h2>相对强度榜</h2><select aria-label="排序" id="sort">'+
     '<option value="score">综合强度 ↓</option><option value="rank_delta"'+(hasChanges?'':' disabled')+'>名次提升 ↓</option>'+
@@ -155,6 +129,7 @@ function render(data) {
   };
   $('sort').onchange=$('search').oninput=()=>{open=null;fill()};
   fill();
+  $('context').hidden=true;
   $('evidence').hidden=false;
 }
 async function init() {
@@ -164,7 +139,7 @@ async function init() {
 }
 init().catch(()=>{
   $('context').textContent='暂时无法核对收盘快照，请稍后重试。';
-  $('conclusion').innerHTML='<h3>暂无明确叙事</h3><p>收盘数据不可用，本次不显示板块与个股排名。</p>';
+  $('context').hidden=false;
   $('evidence').hidden=true;
   $('root').replaceChildren();
 });

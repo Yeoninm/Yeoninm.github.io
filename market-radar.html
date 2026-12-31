@@ -3,7 +3,7 @@ layout: default
 title: 市场主线雷达
 ---
 <link rel="stylesheet" href="./assets/css/year-archive.css">
-<link rel="stylesheet" href="./assets/radar.css?v=2">
+<link rel="stylesheet" href="./assets/radar.css?v=3">
 <main id="radar" lang="zh-CN">
   <h2>市场主线雷达</h2>
   <nav aria-label="切换市场">
@@ -13,16 +13,24 @@ title: 市场主线雷达
   </nav>
   <noscript>请启用 JavaScript 查看收盘快照并切换市场。</noscript>
   <section id="cn" aria-label="A 股">
-    <div class="outlook" role="status">
-      <p class="muted" id="context">正在读取 A 股收盘快照…</p>
-      <div id="conclusion"></div>
-    </div>
+    <article class="outlook" aria-label="盘中观察">
+      <p class="muted"><time datetime="2026-12-31T10:07:27+08:00">2026-12-31 10:07</time> 北京时间 · 盘中观察</p>
+      <h3>网络安全 / AI 安全</h3>
+      <p class="phase">高位延续 · 分化</p>
+      <ol class="facts">
+        <li><a href="https://finance.eastmoney.com/a/202612303967267439.html" aria-label="12 月 29 日行情，上海证券报">12/29</a><span>板块多股涨停，天融信 10 个交易日内 6 次涨停。</span></li>
+        <li><a href="https://m.jrj.com.cn/madapter/stock/2026/12/30120159710181.shtml" aria-label="12 月 30 日午评，金融界">12/30</a><span>前排分化，中新赛克、吉大正元双双 2 连板，部分个股开板。</span></li>
+        <li><a href="https://api3.cls.cn/share/article/2577966?app=&amp;os=CailianpressWeb&amp;sv=827" aria-label="12 月 31 日开盘，财联社">12/31</a><span>多股高开，中新赛克 3 连板。至 <a href="https://api3.cls.cn/share/article/2578016?app=&amp;os=CailianpressWeb&amp;sv=827">10:07</a>，板块已有十余股涨停。</span></li>
+      </ol>
+    </article>
+    <p id="context" class="muted" role="status">正在读取收盘快照…</p>
     <details id="evidence" hidden>
-      <summary>查看板块与领涨股</summary>
+      <summary>查看板块与领涨股<span id="asof"></span></summary>
       <div id="root"></div>
     </details>
     <details class="method">
       <summary>数据来源与计算口径</summary>
+      <p>盘中观察根据所列公开报道整理，点击日期可查看出处。板块榜按收盘数据独立更新。</p>
       <p>比较对象为同一日可评分的 A 股板块。综合分按涨幅、上涨广度和资金流入的百分位加权。近 5 日占 40%，近 20 日占 25%，当日占 15%，上涨广度与每只成分股的 5 日净流入各占 10%。</p>
       <p>“新启动观察”是当日筛选结果，首次入榜时间需另行核对。持续走强要求近 5 日和近 20 日涨幅都进入前 20%，且近 5 日为正。名次变化相对上一份可比快照，向上表示名次提升。相近名称可能有成分重叠。</p>
       <p>表中合并快照各榜已公开的非风格板块，按板块链接去重，综合名次可能不连续。板块近 5 日和 20 日沿用来源口径，日期可能有缺口，仅作筛查。个股榜按中财网的复权区间计算。</p>
@@ -34,15 +42,13 @@ title: 市场主线雷达
     </details>
   </section>
   <section id="us" class="outlook" aria-label="美股" hidden>
-    <p class="muted">纽约时间 · 暂无可核实的收盘日期</p>
-    <h3>暂无明确叙事</h3>
-    <p>尚未接入美股收盘行情。确认主线还需要核对相关公司的共同业务、上涨范围和事件来源。</p>
+    <p class="muted">美股 · 纽约时间</p>
+    <h3>数据待接入</h3>
   </section>
   <section id="crypto" class="outlook" aria-label="Crypto" hidden>
-    <p class="muted">UTC · 暂无可核实的完整日线</p>
-    <h3>暂无明确叙事</h3>
-    <p>尚未接入加密市场的完整自然日行情。确认主线还需要核对各项目的价格表现和相关事件。</p>
+    <p class="muted">Crypto · UTC 自然日</p>
+    <h3>数据待接入</h3>
   </section>
-  <footer>主线历史回放尚未开放 · 仅供研究</footer>
+  <footer>仅供研究</footer>
 </main>
-<script src="./assets/radar.js?v=2"></script>
+<script src="./assets/radar.js?v=3"></script>
