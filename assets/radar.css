@@ -13,6 +13,7 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .outlook h3 { font-size:24px; margin:8px 0 14px }
 #radar .outlook p { margin:10px 0 }
 #radar .outlook .phase { margin:-7px 0 18px; font-weight:600 }
+#radar .outlook .method summary { color:var(--blue); font-size:14px; font-weight:400; margin:14px 0 8px }
 #radar .facts { padding:0; list-style:none; margin:0 }
 #radar .facts li { display:grid; grid-template-columns:3.5em 1fr; font-variant-numeric:tabular-nums }
 #radar #asof { white-space:nowrap; color:var(--muted); font-size:14px }
@@ -81,3 +82,53 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
   #radar #list .expanded td { display:table-cell }
   #radar .note { font-size:13px }
 }
+
+/* The historical panels use their own dated summaries and load on disclosure. */
+#radar .replay { padding:13px 0; border-top:1px solid var(--rule); margin:0 }
+#radar .replay > summary { font-weight:400; color:var(--blue) }
+#radar .replay > summary span { color:var(--muted); white-space:nowrap; font-size:14px }
+#radar .history-body { max-width:740px; margin:18px 0 8px }
+#radar .browse { display:grid; grid-template-columns: auto minmax(0,1fr); gap:10px }
+#radar .browse select, #radar .browse input { width:100%; font-size:15px; padding:6px 8px }
+#radar .episode { grid-column:1/-1 }
+#radar .count { margin:8px 0 18px; font-size:13px }
+#radar .headline { display:flex; gap:6px 12px; align-items:baseline; flex-wrap:wrap }
+#radar .headline h3 { margin:0; font-size:20px }
+#radar .numbers { display:flex; flex-wrap:wrap; gap:8px 24px; margin:16px 0 }
+#radar .numbers strong { display:block; font-size:19px }
+#radar .numbers small { color:var(--muted); font-size:13px }
+#radar .curve svg { display:block; cursor:crosshair; overflow:visible }
+#radar .curve line { stroke:var(--rule) }
+#radar .curve .marker { stroke:var(--muted); stroke-dasharray:3 4 }
+#radar .curve text { fill:var(--muted); font:12px -apple-system,BlinkMacSystemFont,sans-serif }
+#radar .curve polyline { fill:none; stroke-width:2; stroke-linejoin:round }
+#radar .curve .total { stroke:var(--blue) }
+#radar .curve .relative { stroke:var(--muted); stroke-dasharray:5 4 }
+#radar .curve .peak { fill:#c8801c }
+#radar .legend { margin:12px 0; gap:8px 16px; font-size:13px; color:var(--muted) }
+#radar .legend span::before { display:inline-block; width:16px; margin-right:6px; content:""; vertical-align:middle; border-top:2px solid var(--blue) }
+#radar .legend span:nth-child(2)::before { border-top:2px dashed var(--muted) }
+#radar .legend span:last-child::before { border:0; width:8px; height:8px; background:#c8801c; border-radius:50% }
+#radar input.cursor { width:100%; margin:0; height:24px; border:none; accent-color:var(--blue) }
+#radar .readout { font-size:14px; line-height:1.7; font-variant-numeric:tabular-nums }
+#radar .stages { padding:0 0 0 17px; list-style:none; margin:12px 0 10px 5px; border-left:1px solid var(--rule) }
+#radar .stages li { position:relative; display:flex; flex-wrap:wrap; gap:0 22px; align-items:baseline; font-size:14px }
+#radar .stages li::before { position:absolute; content:""; width:7px; height:7px; background:var(--blue); left:-21px; top:11px; border-radius:50% }
+#radar .stages li span { color:var(--muted); font-size:13px }
+#radar .history-body .method { margin-top:20px }
+#radar .history-body .method summary { color:var(--blue); font-weight:400; font-size:14px }
+@media(max-width:540px) {
+  #radar .numbers { justify-content:space-between; gap:6px }
+  #radar .numbers small { font-size:12px }
+  #radar .numbers strong { font-size:16px }
+  #radar .stages li span { width:100% }
+  #radar .stages li+li { margin-top:6px }
+  #radar .history-body table, #radar .history-body table th { font-size:12px }
+  #radar .browse select, #radar .browse input { font-size:16px }
+}
+#radar .readout span { display:inline-block }
+#radar .series { margin-top:16px }
+#radar .rail { position:relative; height:16px; background:var(--shade) }
+#radar .rail button { position:absolute; top:0; height:100%; min-width:2px; background:var(--axis); border-radius:1px }
+#radar .rail button[aria-pressed=true], #radar .rail button:hover { background:var(--blue); z-index:1 }
+#radar .rail-info { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:4px }

@@ -26,7 +26,7 @@ for (const b of document.querySelectorAll('#radar [data-market]')) {
     history.replaceState(null, '', '#'+b.dataset.market);
   };
 }
-function fromHash() { selectMarket(location.hash.slice(1).toUpperCase()); }
+function fromHash() { selectMarket(location.hash.slice(1).replace(/^replay-/i,'').toUpperCase()); }
 window.addEventListener('hashchange', fromHash);
 fromHash();
 
