@@ -7,6 +7,17 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar button:hover { text-decoration:underline }
 #radar button[aria-pressed=true] { color:inherit; font-weight:600; text-decoration:underline; text-underline-offset:6px }
 #radar button:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+#radar [hidden] { display:none }
+#radar nav { gap:24px }
+#radar .outlook { max-width:720px; margin:24px 0 28px; line-height:1.75 }
+#radar .outlook h3 { font-size:24px; margin:8px 0 14px }
+#radar .outlook p { margin:10px 0 }
+#radar .outlook ul { padding-left:1.35em; margin-bottom:12px }
+#radar .outlook li+li { margin-top:8px }
+#radar #cn > details { padding:13px 0; border-top:1px solid var(--rule); margin:0 }
+#radar #cn > details > summary { color:var(--blue); font-weight:400 }
+#radar #cn > details[open] > summary { margin-bottom:14px }
+#radar footer { border-top:1px solid var(--rule); padding-top:16px }
 #radar .muted, #radar .small, #radar .note, #radar footer { color:var(--muted); font-size:14px }
 #radar .note, #radar #context { margin:10px 0 16px; line-height:1.65 }
 #radar .small { font-size:12px }

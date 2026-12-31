@@ -6,15 +6,71 @@ const percent = x => Number.isFinite(x)
   ? '<span class="'+(x>0?'pos':x<0?'neg':'')+'">'+(x>0?'+':'')+number(x)+'%</span>' : '—';
 const delta = x => !Number.isInteger(x) ? '—' : x>0 ? '↑ '+x : x<0 ? '↓ '+(-x) : '持平';
 const note = t => '<p class="note">'+t+'</p>';
-const title = s => ({'新启动观察':'新信号','持续强势':'持续走强'})[s] || s;
+const title = s => ({'持续强势':'持续走强'})[s] || s;
 const row = values => '<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
 function table(headings, body) {
   return '<div class="scroll"><table><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+
     '</tr></thead><tbody>'+body+'</tbody></table></div>';
 }
-function summary(label, rows) {
-  const names=rows.slice(0,4).map(r=>esc(r.name)).join('、');
-  return '<b>'+label+'</b>　'+(names || '暂无')+(rows.length>4?' 等 '+rows.length+' 个':'');
+function selectMarket(key) {
+  const buttons = [...document.querySelectorAll('#radar [data-market]')];
+  const selected = buttons.find(b => b.dataset.market === key) || buttons[0];
+  for (const b of buttons) {
+    b.setAttribute('aria-pressed', String(b === selected));
+    $(b.getAttribute('aria-controls')).hidden = b !== selected;
+  }
+}
+for (const b of document.querySelectorAll('#radar [data-market]')) {
+  b.onclick = () => {
+    selectMarket(b.dataset.market);
+    history.replaceState(null, '', '#'+b.dataset.market);
+  };
+}
+function fromHash() { selectMarket(location.hash.slice(1).toUpperCase()); }
+window.addEventListener('hashchange', fromHash);
+fromHash();
+
+// A V1 rank describes a screen. It cannot confirm a narrative, its stage, or a start date.
+function explain(data, all) {
+  const top = all[0];
+  const notes = ['已展示板块中，'+esc(top.name)+' 的综合分最高。'+
+    (data.history?.length === 1 ? '目前只有一天记录，无法判断强势能否延续。' :
+      '板块涨幅的起止日期仍需核对。')];
+  const names = new Map(all.map(r => [r.id,r.name]));
+  const byStock = new Map();
+  for (const leader of data.leaders || []) {
+    const first = leader.stocks?.[0];
+    if (leader.status !== 'ok' || !names.has(leader.id) || !first?.code || !first.name) continue;
+    if (!byStock.has(first.code)) byStock.set(first.code, {name:first.name, boards:new Set()});
+    byStock.get(first.code).boards.add(names.get(leader.id));
+  }
+  const shared = [...byStock.values()].sort((a,b) => b.boards.size-a.boards.size)[0];
+  if (shared?.boards.size > 1) {
+    const boards = [...shared.boards].slice(0,3).map(esc).join('、');
+    notes.push(boards+' 的首位领涨股都是'+esc(shared.name)+'。同一只股票重复出现，无法证明行情已扩散。');
+  } else {
+    notes.push('缺少可核实的成分记录，无法确认有多少相关公司同步走强。');
+  }
+  return '<h3>暂无明确叙事</h3><ul>'+notes.map(n=>'<li>'+n+'</li>').join('')+'</ul>'+
+    '<p>还需核实相关公司的共同业务和推动行情的具体事件。</p>';
+}
+
+function snapshotTime(data) {
+  const close = Date.parse(data.date+'T15:00:00+08:00');
+  const checked = Date.parse(data.checked_at);
+  const now = Date.now();
+  // Dot writes Shanghai time with a numeric offset, including for next-morning checks.
+  if (!/^20\d\d-\d\d-\d\d$/.test(data.date) || !Number.isFinite(close) ||
+      new Date(close).toISOString().slice(0,10) !== data.date ||
+      [0,6].includes(new Date(close).getUTCDay()) ||
+      !/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(data.checked_at) ||
+      !Number.isFinite(checked) || checked < close || checked > now ||
+      new Date(checked+8*3600000).toISOString().slice(0,19) !== data.checked_at.slice(0,19)) {
+    throw Error('Invalid session or observation');
+  }
+  const age = Math.floor((now - close)/86400000);
+  return data.date+' 上海收盘 · '+data.checked_at.slice(5,16).replace('T',' ')+' 核对（北京时间）'+
+    (age >= 3 ? ' · 快照距今 '+age+' 天' : '');
 }
 function detail(r, data) {
   const leader=data.leaders?.find(t=>t.id===r.id);
@@ -35,33 +91,34 @@ function archive(data) {
       table(['个股','源排名','涨幅'],stocks.rows.map(r=>row([esc(r.name)+' · '+esc(r.code),esc(r.provider_rank),percent(r.ret)])).join(''))+'</details>';
   }
   if(data.history?.length>1) {
-    result+='<details class="card"><summary>历次主线</summary>'+data.history.slice().reverse().map(h=>
+    result+='<details class="card"><summary>历次板块排名</summary>'+data.history.slice().reverse().map(h=>
       note(esc(h.date)+'　'+h.top.slice(0,5).map(r=>esc(r.name)).join('、'))).join('')+'</details>';
   }
   return result;
 }
 function render(data) {
   const keys=['top','emerging','rank_1','rank_5','rank_20'];
-  const stamp=Date.parse(data.date+'T00:00:00+08:00');
-  if(data.schema!==1 || !/^20\d\d-\d\d-\d\d$/.test(data.date) || !Number.isFinite(stamp) ||
-      stamp>Date.now() || !Number.isInteger(data.scored_count) || data.scored_count<1 ||
+  const context=snapshotTime(data);
+  if(data.schema!==1 || !Number.isInteger(data.scored_count) || data.scored_count<1 ||
       keys.some(k=>!Array.isArray(data[k])) || !data.top.length)throw Error('Invalid snapshot');
   const byId=new Map();
   for(const key of keys) for(const r of data[key]){
-    if(!r.id || typeof r.name!=='string' || !Number.isInteger(r.rank) || !Number.isFinite(r.score))
+    if(typeof r.id!=='string' || !r.id || typeof r.name!=='string' || !r.name.trim() ||
+       !Number.isInteger(r.rank) || r.rank<1 || r.rank>data.scored_count || !Number.isFinite(r.score))
       throw Error('Invalid row');
     if(!r.style && !byId.has(r.id))byId.set(r.id,r);
   }
   const all=[...byId.values()].sort((a,b)=>a.rank-b.rank);
-  if(!all.length)throw Error('Empty snapshot');
-  const age=Math.floor((Date.now()-stamp)/86400000);
-  $('context').textContent='A 股 · '+data.date+' 收盘 · 对比 '+data.scored_count+' 个可评分板块'+(age>3?' · 快照距今 '+age+' 天':'');
-  const stages=['全部','新信号','持续走强','高位分化'];
+  if(!all.length || all.length>data.scored_count)throw Error('Invalid coverage');
+  const hasChanges=all.some(r=>Number.isInteger(r.rank_delta));
+  $('context').textContent=context;
+  $('conclusion').innerHTML=explain(data,all);
+  const stages=['全部','新启动观察','持续走强','高位分化'];
   const controls=stages.map((s,i)=>'<button type="button" data-stage="'+s+'" aria-pressed="'+(i===0)+'">'+s+'</button>').join('');
-  $('root').innerHTML='<p class="lead">'+summary('新信号',data.emerging)+'<br>'+
-    summary('持续走强',all.filter(r=>r.stage==='持续强势'))+'</p>'+
+  $('root').innerHTML=note('当日有 '+data.scored_count+' 个可评分板块，合并公开榜单后展示 '+all.length+
+    ' 个。'+(hasChanges?'':'暂无可比的上次排名。'))+
     '<section class="card"><div class="row"><h2>相对强度榜</h2><select aria-label="排序" id="sort">'+
-    '<option value="score">综合强度 ↓</option><option value="rank_delta">名次提升 ↓</option>'+
+    '<option value="score">综合强度 ↓</option><option value="rank_delta"'+(hasChanges?'':' disabled')+'>名次提升 ↓</option>'+
     '<option value="r1">当日涨幅 ↓</option><option value="r5">近 5 日 ↓</option><option value="r20">近 20 日 ↓</option></select></div>'+
     note('点开名称查看详情。板块近 5 日、20 日可能缺少交易日，仅供筛查。')+
     '<div class="tools">'+controls+'<input type="search" id="search" placeholder="搜索本表板块" aria-label="搜索本表板块"></div>'+
@@ -98,6 +155,7 @@ function render(data) {
   };
   $('sort').onchange=$('search').oninput=()=>{open=null;fill()};
   fill();
+  $('evidence').hidden=false;
 }
 async function init() {
   const response=await fetch('./assets/data/market-radar.json',{cache:'no-store'});
@@ -106,5 +164,7 @@ async function init() {
 }
 init().catch(()=>{
   $('context').textContent='暂时无法核对收盘快照，请稍后重试。';
+  $('conclusion').innerHTML='<h3>暂无明确叙事</h3><p>收盘数据不可用，本次不显示板块与个股排名。</p>';
+  $('evidence').hidden=true;
   $('root').replaceChildren();
 });
