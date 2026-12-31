@@ -6,17 +6,20 @@ import json
 import math
 import re
 import time
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from tempfile import NamedTemporaryFile
+from urllib.parse import urljoin, urlparse, quote
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 from lxml import html
 
+from radar_core import VERSION, current, load_panel, read_public, sessions
+from radar_crypto import public_scan, public_table
+
 TETE = 'https://www.tetegu.cn/concept/'
 CFI = 'https://quotedx.cfi.cn/data_ndkA0A1934A1935A36.html'
 TZ = ZoneInfo('Asia/Shanghai')
-WEIGHTS = {'r1': 0.15, 'r5': 0.40, 'r20': 0.25, 'breadth': 0.10, 'flow_per_member': 0.10}
 DAY = re.compile(r'(20\d{2})年(\d{1,2})月(\d{1,2})日')
 STYLE = re.compile(r'重仓|持股|昨日|今日|连板|低市盈率|低市净率|高股息|价值股|大盘股|小盘股|权重股|白马股|茅指数|^HS300|^沪深300|^上证\d|^中证\d|^科创\d|^深证\d|^创业板\d|行业龙头|融资融券|股通|次新股|ST板块')
 def num(s):
@@ -37,7 +40,7 @@ def fetch(url):
             raise ValueError('unexpected redirect')
         raw=r.read(3_000_001)
     if len(raw)>3_000_000: raise ValueError('response too large')
-    time.sleep(0.5)
+    time.sleep(1)
     return html.fromstring(raw.decode('utf-8','strict'))
 def concept_page(doc):
     ds=doc.xpath('//*[normalize-space(text())="数据日期"]/following-sibling::*[1]/text()')
@@ -46,10 +49,10 @@ def concept_page(doc):
     p= re.search(r'共\s*(\d+)\s*个板块\s*·\s*第\s*(\d+)\s*/\s*(\d+)\s*页',txt(doc))
     if not p: raise ValueError('missing page coverage')
     total,page,pages=map(int,p.groups())
-    table=doc.xpath('//table[.//th[contains(.,"近5日")] and .//th[contains(.,"近20日")]]')
+    table=doc.xpath('//table[.//th[contains(.,"今日涨幅")] and .//th[contains(.,"涨/跌")]]')
     if len(table)!=1:raise ValueError('unexpected concept table')
     heads=[txt(e) for e in table[0].xpath('.//tr[1]/th')]
-    required=['排名 / 板块','成分股','今日涨幅','近5日','近20日','5日净流入','涨/跌']
+    required=['排名 / 板块','成分股','今日涨幅','涨/跌']
     if not all(a in heads for a in required): raise ValueError(f'concept schema changed: {heads}')
     out=[]
     for tr in table[0].xpath('.//tr[td]'):
@@ -65,52 +68,17 @@ def concept_page(doc):
         counts=re.fullmatch(r'(\d+)\s*/\s*(\d+)',v['涨/跌'])
         up,down=map(int,counts.groups()) if counts else (None,None)
         breadth=(up/(up+down)*100 if n and up is not None and 0<up+down<=n else None)
-        flow=num(v['5日净流入'])
         rank_nodes=cells[0].xpath('./span[contains(@class,"rk")]')
         if len(rank_nodes)!=1 or not txt(rank_nodes[0]).isdigit(): raise ValueError('missing source row rank')
-        out.append({'source_rank':int(txt(rank_nodes[0])),'id':link,'name':name,'n':int(n) if n is not None else None,'r1':num(v['今日涨幅']),'r5':num(v['近5日']),'r20':num(v['近20日']),'breadth':breadth,'up':up,'down':down,'flow5':flow,'flow_per_member':flow/n if flow is not None and n and n>0 else None,'style':bool(STYLE.search(name))})
+        out.append({'source_rank':int(txt(rank_nodes[0])),'id':link,'name':name,'n':int(n) if n is not None else None,'r1':num(v['今日涨幅']),'breadth':breadth,'up':up,'down':down,'style':bool(STYLE.search(name))})
     return ds,total,page,pages,out
-
-def percentile(rows,key):
-    """Midrank percentile; ties share identical rank; axis values increase with strength."""
-    a=sorted((r[key],r['id']) for r in rows)
-    result={}
-    i=0
-    while i<len(a):
-        j=i+1
-        while j<len(a) and a[j][0]==a[i][0]:j+=1
-        value=100*((i+j-1)/2)/(len(a)-1) if len(a)>1 else 50
-        for _,k in a[i:j]:result[k]=value
-        i=j
-    return result
-def score_themes(rows, old_ranks, previous_count=None):
-    eligible=[r for r in rows if r['n'] is not None and r['n']>=5 and all(r[k] is not None for k in WEIGHTS)]
-    if len(eligible)<max(100,len(rows)*0.6):
-        raise ValueError(f'insufficient complete concepts {len(eligible)}/{len(rows)}')
-    # Separate style flags from score; no preferences or manual theme selection enter the ranking.
-    p={k:percentile(eligible,k) for k in WEIGHTS}
-    for r in eligible:
-        r['p5']=round(p['r5'][r['id']],2);r['p20']=round(p['r20'][r['id']],2)
-        r['score']=round(sum(w*p[k][r['id']] for k,w in WEIGHTS.items()),2)
-    eligible.sort(key=lambda r:(-r['score'],-r['r5'],r['id']))
-    for i,r in enumerate(eligible,1):
-        r['rank']=i
-        old=old_ranks.get(r['id'])
-        # Do not compare raw rank when universe size changes by >10%.
-        r['rank_delta']=old-i if isinstance(old,int) and previous_count and abs(len(eligible)/previous_count-1)<=0.1 else None
-        if r['p5']>=90 and r['r5']>=2 and r['r1']>=0.5 and r['breadth']>=60 and (r['p20']<90 or (r['rank_delta'] is not None and r['rank_delta']>=50)):
-            r['stage']='新启动观察'
-        elif r['p5']>=80 and r['p20']>=80 and r['r5']>0: r['stage']='持续强势'
-        elif r['p20']>=80 and (r['p5']<60 or r['breadth']<40):r['stage']='高位分化'
-        else:r['stage']='观察'
-    return eligible
 
 def stock_page(doc,period):
     table=doc.xpath('//table[@id="tabData"]')
     if len(table)!=1:raise ValueError('stock table missing')
     headline=[txt(e) for e in doc.xpath('//*[contains(text(),"涨跌榜 - 复权计算(")]')]
     prefix={'day':'日','5day':'5日','month':'月'}[period]
-    dayheadline=[s for s in headline if prefix+'涨跌榜 - 复权计算(' in s]
+    dayheadline=[s for s in headline if re.search(r'(?<!\d)'+prefix+r'涨跌榜 - 复权计算\(',s)]
     if len(dayheadline)!=1:raise ValueError(f'wrong stock window {period}')
     matches=DAY.findall(dayheadline[0])
     ds=[date(int(y),int(m),int(d)).isoformat() for y,m,d in matches]
@@ -131,86 +99,162 @@ def stock_page(doc,period):
     if len(rows)<50 or len({r['code'] for r in rows})!=len(rows) or any(a['ret']<b['ret'] for a,b in zip(rows,rows[1:])):raise ValueError('stock sort/coverage validation failed')
     return ds,rows
 
-def leaders(doc,ds):
-    if not doc.xpath(f'//*[contains(text(),"板块涨跌幅（{ds}）")]'):raise ValueError('theme detail date mismatch')
-    tables=doc.xpath('//table[.//th[contains(.,"股票")] and .//th[contains(.,"涨跌幅")]]')
-    if len(tables)!=1:raise ValueError('invalid theme constituent table')
-    rows=[]
+def constituents(doc, ds, sid, members, stocks):
+    """Intersect two public membership lists with the independently dated CFI 5-session leaders."""
+    if not doc.xpath(f'//*[contains(text(),"板块涨跌幅（{ds}）")]'):
+        raise ValueError('theme detail date mismatch')
+    badge = doc.xpath('//div[@class="badge"]')
+    if len(badge)!=1 or re.findall(r'BK\d+', txt(badge[0])) != [sid.split('.')[1]]:
+        raise ValueError('board ID mismatch')
+    tables = doc.xpath('//table[.//th[contains(.,"股票")] and .//th[contains(.,"涨跌幅")]]')
+    if len(tables)!=1:
+        raise ValueError('invalid constituent table')
+    visible = {}
     for tr in tables[0].xpath('.//tr[td]'):
-        cells=tr.xpath('./td')
-        if len(cells)!=8:continue
-        namecode=txt(cells[1]); mat=re.fullmatch(r'(.+?)\s+(\d{6})',namecode)
-        if mat and num(txt(cells[3])) is not None:
-            name,code=mat.groups()
-            rows.append({'name':name,'code':code,'r1':num(txt(cells[3])),'flow':num(txt(cells[5]))})
-    if len(rows)<3:return []
-    if any(a['r1']<b['r1'] for a,b in zip(rows,rows[1:])):raise ValueError('theme constituent sort changed')
-    return rows[:3]
+        cells = tr.xpath('./td')
+        if len(cells) != 8:
+            raise ValueError('invalid constituent columns')
+        mat = re.fullmatch(r'(.+?)\s+(\d{6})', txt(cells[1]))
+        if mat:
+            visible[mat[2]] = num(txt(cells[4]))
+    other = {r['f12'] for r in members['data']['diff']}
+    common = visible.keys() & other
+    if len(common)<3:
+        raise ValueError('inadequate constituent overlap')
+    # Membership only. Never import prices or forward ranks from an undated live list.
+    selected = [r for r in stocks if r['code'] in common and visible[r['code']] and r['end']
+                and abs(visible[r['code']] - r['end']) < .011]
+    return {'id': sid, 'overlap': len(common), 'stocks': selected[:3]}
 
-def summarize(r):
-    return {k:r.get(k) for k in ('id','name','n','r1','r5','r20','breadth','up','down','flow5','score','rank','rank_delta','stage','style')}
-def main(args):
-    output=Path(args.output)
-    old=json.loads(output.read_text()) if output.exists() else {}
-    if old and old.get('schema')!=1:raise ValueError('unsupported snapshot schema')
-    first=concept_page(fetch(TETE));ds,total,page,pages,rows=first
-    today=datetime.now(TZ).date()
-    if date.fromisoformat(ds)>today:raise ValueError('future source date')
-    if args.expected_date and ds!=args.expected_date:raise ValueError(f'data is {ds}, expected {args.expected_date}')
-    if old.get('date','')>=ds:
-        print(f'No new closed-session theme data: {ds}, retained {old["date"]}');return
-    if page!=1 or pages>25 or total<300:raise ValueError('unexpected theme universe')
-    for i in range(2,pages+1):
-        x=concept_page(fetch(TETE+f'?page={i}'))
-        if x[:4]!=(ds,total,i,pages):raise ValueError(f'mixed dates/page coverage at page {i}: {x[:4]}')
-        rows.extend(x[4])
-    if len(rows)!=total or sorted(r['source_rank'] for r in rows)!=list(range(1,total+1)):raise ValueError('incomplete or duplicated page row coverage')
-    counts=Counter(r['id'] for r in rows)
-    # Source can contain different concept definitions with the same link/name. Exclude all ambiguous rows; do not merge.
-    clean=[r for r in rows if counts[r['id']]==1]
-    ambiguity_count=total-len(clean)
-    if ambiguity_count>max(2,total*0.01):raise ValueError('excess ambiguous concept IDs')
-    rows=clean
-    ranked=score_themes(rows,old.get('rank_index',{}),old.get('scored_count'))
-    # Store only top summaries and derived rank index for momentum comparisons, not raw provider universe.
-    pick=lambda key,include_style=False:[summarize(r) for r in sorted((x for x in ranked if x[key] is not None and (include_style or not x['style'])),key=lambda x:(-x[key],x['id']))[:20]]
-    new=[summarize(r) for r in ranked if r['stage']=='新启动观察' and not r['style']][:20]
-    top=[summarize(r) for r in ranked if not r['style']][:20]
-    leaders_data=[]
-    shortlist=[]
-    for candidates in (new, pick('r5')):
-        group=[]
-        for t in candidates:
-            alias=re.sub(r'[ⅠⅡⅢⅣ]+$','',t['name'])
-            if any(re.sub(r'[ⅠⅡⅢⅣ]+$','',x['name'])==alias for x in shortlist+group):continue
-            group.append(t)
-            if len(group)==3:break
-        shortlist.extend(group)
-    for t in shortlist:
+
+def verify_candidates(rows, ds, stocks):
+    verified = []
+    for row in rows[:3]:
+        code = row['id'].split('.')[1]
         try:
-            stocks=leaders(fetch(urljoin(TETE,t['id'])),ds)
-            leaders_data.append({'id':t['id'],'name':t['name'],'stocks':stocks,'status':'ok' if stocks else 'unavailable'})
-        except Exception as ex:
-            print('Constituents unavailable:',t['name'],str(ex)[:180])
-            leaders_data.append({'id':t['id'],'name':t['name'],'stocks':[],'status':'unavailable'})
-    stock={}
+            detail = fetch(urljoin(TETE, quote(row['name'])+'/'))
+            url = ('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=100&po=1&np=1'
+                   f'&fltt=2&invt=2&fid=f12&fs=b:{code}&fields=f12,f13,f14,f2,f3,f104,f105')
+            members = json.loads(read_public(url))
+            result = constituents(detail, ds, row['id'], members, stocks)
+            verified.append(dict(result, name=row['name']))
+        except (OSError, KeyError, TypeError, IndexError, ValueError) as exc:
+            print('Optional member check unavailable:', code, str(exc)[:120])
+            verified.append({'id': row['id'], 'name': row['name'], 'stocks': [], 'overlap': None})
+    return verified
+
+
+def broad_market(ds):
+    # Preserve the broad daily discovery screen. No vendor multi-day fields enter a score.
+    stamp, total, page, pages, rows = concept_page(fetch(TETE))
+    if stamp!=ds or page!=1 or not 1<=pages<=25 or total<300:
+        raise ValueError(f'unexpected concept coverage or date {stamp}, expected {ds}')
+    for i in range(2, pages+1):
+        data = concept_page(fetch(TETE+f'?page={i}'))
+        if data[:4]!=(ds,total,i,pages):
+            raise ValueError(f'mixed dates/page coverage at page {i}')
+        rows.extend(data[4])
+    if sorted(r['source_rank'] for r in rows)!=list(range(1,total+1)):
+        raise ValueError('incomplete or duplicated page row coverage')
+    counts = Counter(r['id'] for r in rows)
+    clean = [r for r in rows if counts[r['id']]==1]
+    if total-len(clean)>max(2,total*.01):
+        raise ValueError('excess ambiguous concept IDs')
+    usable = [r for r in clean if (r['n'] or 0)>=5 and r['r1'] is not None and r['breadth'] is not None]
+    if len(usable)<total*.6:
+        raise ValueError('inadequate coverage')
+    leaders = sorted((r for r in usable if not r['style']), key=lambda r: (-r['r1'],r['id']))
+    return {'total': total, 'count': len(usable), 'rows': leaders[:20]}
+
+
+def stock_ranks(ds, starts):
+    stock = {}
     for period in ('day','5day','month'):
-        url=CFI if period=='day' else CFI+'?ctype='+period
-        windows,rr=stock_page(fetch(url),period)
-        if windows[-1]!=ds:raise ValueError(f'different stock date {period}: {windows[-1]} vs {ds}')
-        # Provider page already ranks globally. Retain source order and filter risk-labeled names only after ranking.
-        stock[period]={'from':windows[0] if len(windows)>1 else None,'to':ds,'url':url,'ranked_page_size':len(rr),'rows':[dict(r,provider_rank=i) for i,r in enumerate(rr,1) if not r['risk']][:20]}
-    hist=old.get('history',[])
-    hist.append({'date':ds,'top':[{'name':r['name'],'score':r['score'],'r5':r['r5'],'r20':r['r20']} for r in top[:10]],'emerging':[{'name':r['name'],'score':r['score'],'r5':r['r5']} for r in new[:10]]})
-    snapshot={'schema':1,'date':ds,'checked_at':datetime.now(TZ).isoformat(timespec='seconds'),'source':TETE,'total_count':total,'unique_count':len(rows),'ambiguity_count':ambiguity_count,'scored_count':len(ranked),'style_count':sum(r['style'] for r in ranked),'weights':WEIGHTS,'top':top,'top_all':[summarize(r) for r in ranked[:20]],'emerging':new,'emerging_all':[summarize(r) for r in ranked if r['stage']=='新启动观察'][:20],'rank_1':pick('r1'),'rank_1_all':pick('r1',True),'rank_5':pick('r5'),'rank_5_all':pick('r5',True),'rank_20':pick('r20'),'rank_20_all':pick('r20',True),'leaders':leaders_data,'stock':stock,'rank_index':{r['id']:r['rank'] for r in ranked},'history':hist[-60:]}
-    output.parent.mkdir(parents=True,exist_ok=True)
-    tmp=output.with_suffix('.tmp')
-    tmp.write_text(json.dumps(snapshot,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8');tmp.replace(output)
-    print(f'Validated {ds}, source rows {total}, ambiguous rows {ambiguity_count}, scored {len(ranked)}, {len(new)} emerging. Top: '+', '.join(f"{r['name']} {r['score']}" for r in top[:5]))
-    print('Emerging: '+', '.join(f"{r['name']} {r['r5']}%" for r in new[:5]))
+        url = CFI if period=='day' else CFI+'?ctype='+period
+        windows, rr = stock_page(fetch(url),period)
+        if windows[-1]!=ds or (period=='5day' and windows[0]!=starts['5']):
+            raise ValueError(f'wrong stock dates for {period}: {windows}')
+        stock[period] = {'from': windows[0] if len(windows)>1 else None, 'to': ds, 'url': url,
+                         'ranked_page_size': len(rr),
+                         'rows': [dict(r,provider_rank=i) for i,r in enumerate(rr,1) if not r['risk']][:20]}
+    return stock
+
+
+def closed_day(market, now):
+    local = now.astimezone(TZ if market=='CN' else ZoneInfo('America/New_York'))
+    # Early closes are treated conservatively. The CN stock source must confirm 15:00.
+    d = local.date()
+    if local.hour < (15 if market=='CN' else 16):
+        d -= timedelta(days=1)
+    return sessions(market, d.isoformat())[-1]
+
+
+def refresh(old, ds, now, crypto_scan=None):
+    if old and old.get('schema') not in (1, 2):
+        raise ValueError('unsupported snapshot schema')
+    if ds != closed_day('CN', now):
+        raise ValueError(f'{ds} is not the most recent completed CN session')
+    if old.get('date', '') >= ds:
+        return None
+    markets = {}
+    for key in ('CN','US'):
+        end = ds if key=='CN' else closed_day('US', now)
+        days, panel = load_panel(key, end)
+        markets[key] = current(key, days, panel)
+        prev = old.get('markets', {}).get(key, {})
+        if end < prev.get('date', ''):
+            raise ValueError(f'{key} snapshot would regress')
+        if old.get('version') == VERSION and prev.get('date') == days[-2]:
+            ranks = {x['id']:x['rank'] for x in prev['rows']}
+            if ranks.keys() == {x['id'] for x in markets[key]['rows']}:
+                for r in markets[key]['rows']:
+                    r['delta'] = ranks[r['id']] - r['rank']
+    broad = broad_market(ds)
+    stock = stock_ranks(ds, markets['CN']['from'])
+    leaders = verify_candidates(markets['CN']['rows'], ds, stock['5day']['rows'])
+    if crypto_scan:
+        scan = public_scan(json.loads(Path(crypto_scan).read_text(encoding='utf-8')))
+        if not scan or not 0 <= now.timestamp()*1000-scan[0] <= 24*3600000:
+            raise ValueError('missing or stale public crypto scan')
+        markets['crypto'] = public_table(scan)
+        if markets['crypto']['date'] < old.get('markets',{}).get('crypto',{}).get('date',''):
+            raise ValueError('crypto scan would regress')
+    elif 'crypto' in old.get('markets', {}):
+        markets['crypto'] = old['markets']['crypto']
+    history = list(old.get('history', []))
+    history.append({'date': ds, 'version': VERSION, 'markets': {
+        k: {'date': markets[k]['date'], 'rank': [r['id'] for r in markets[k]['rows']],
+            'alerts': [r['id'] for r in markets[k]['rows'] if r['age']==0]} for k in ('CN','US')}})
+    return {'schema': 2, 'version': VERSION, 'date': ds, 'checked_at': now.isoformat(timespec='seconds'),
+            'markets': markets, 'broad': broad, 'stock': stock, 'leaders': leaders, 'history': history[-250:]}
+
+
+def main(args):
+    output = Path(args.output)
+    original = output.read_bytes() if output.exists() else None
+    old = json.loads(original) if original is not None else {}
+    now = datetime.now(TZ)
+    data = refresh(old, args.expected_date or closed_day('CN', now), now, args.crypto_scan)
+    if data is None:
+        print('No new session, retained', old['date'])
+        return
+    content = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',',':'))+'\n'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile('w', dir=output.parent, encoding='utf-8', delete=False) as handle:
+        tmp = Path(handle.name)
+        handle.write(content)
+    try:
+        if (output.read_bytes() if output.exists() else None) != original:
+            raise ValueError('snapshot changed during refresh, reload before retrying')
+        tmp.replace(output)
+    finally:
+        tmp.unlink(missing_ok=True)
+    print('Validated', data['date'], 'CN and US, discovery universe', data['broad']['count'])
+
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--output',default='assets/data/market-radar.json')
-    parser.add_argument('--expected-date',help='reject data not from this session (YYYY-MM-DD)')
+    parser.add_argument('--output', default='assets/data/market-radar.json')
+    parser.add_argument('--expected-date', help='most recently completed Shanghai trading date')
+    parser.add_argument('--crypto-scan', help='optional local v4 scan, only its public market subset is exported')
     main(parser.parse_args())

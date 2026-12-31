@@ -7,9 +7,9 @@ layout: default
 
 {% include profile-links.html %}
 
-### [A股市场主线雷达](market-radar.html)
+### [市场主线雷达](market-radar.html)
 
-<font size="1">收盘跟踪 · 强势概念、标的及历史排名</font>
+<font size="1">A 股、美股与加密货币 · 强势跟踪与历史回测</font>
 
 <details class="year-archive home-archive" id="year-2026" open markdown="1">
 <summary>2026 年</summary>

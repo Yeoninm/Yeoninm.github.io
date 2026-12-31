@@ -1,0 +1,69 @@
+/* Inherit the site's Jekyll typography, article width, header and theme switch. */
+#radar { --muted:#586069; --blue:#0366d6; --rule:#e1e4e8; --axis:#78889a; --up:#ad3630; --down:#137250; --shade:#f6f8fa; }
+html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e; --axis:#9eaec1; --up:#ff988e; --down:#7bdebd; --shade:#202833; }
+#radar .navigation, #radar .row, #radar .links, #radar .legend, #radar .tools, #radar .switch, #radar nav { display:flex; align-items:center; gap:10px 20px; flex-wrap:wrap }
+#radar .row, #radar .navigation { justify-content:space-between }
+#radar button { font:inherit; background:none; border:0; color:var(--blue); padding:4px 0; cursor:pointer }
+#radar button:hover { text-decoration:underline }
+#radar button[aria-pressed=true] { color:inherit; font-weight:600; text-decoration:underline; text-underline-offset:6px }
+#radar button:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+#radar .muted, #radar .small, #radar .note, #radar footer { color:var(--muted); font-size:14px }
+#radar .note, #radar #context { margin:10px 0 16px; line-height:1.65 }
+#radar .small { font-size:12px }
+#radar .lead { margin:20px 0; line-height:1.85 }
+#radar .card { min-width:0; margin:22px 0 }
+#radar .card h2 { border:0; padding:0; margin:0; font-size:20px }
+#radar .card h3 { font-size:16px; margin:16px 0 4px }
+#radar .tools { font-size:14px; gap:6px 16px; margin:12px 0 }
+#radar select, #radar input { font:inherit; font-size:14px; color:inherit; background:transparent; border:1px solid var(--rule); border-radius:4px; padding:5px 7px; min-width:0; max-width:100% }
+#radar input { margin-left:auto; width:150px }
+#radar .metrics { margin:18px 0 26px; display:grid; grid-template-columns:repeat(3,1fr); column-gap:14px; border-block:1px solid var(--rule); padding:16px 0 }
+#radar .metric strong { display:block; font-size:22px; margin:3px 0; line-height:1.3 }
+#radar .metric small { font-size:13px; color:var(--muted) }
+#radar .callout, #radar #failure { border-left:4px solid var(--rule); padding-left:14px; color:var(--muted); line-height:1.7; margin:16px 0 }
+#radar .scroll { overflow-x:auto; max-width:100% }
+#radar table { display:table; width:100%; margin-bottom:8px; font-size:14px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
+#radar table tr, #radar table tr:nth-child(even) { background:transparent; border:0 }
+#radar table td, #radar table th { padding:10px 7px; border:0; border-bottom:1px solid var(--rule); text-align:right }
+#radar table th { color:var(--muted); font-size:13px; font-weight:500 }
+#radar td:first-child, #radar th:first-child { text-align:left; padding-left:0 }
+#radar tr[data-id] { cursor:pointer }
+#radar tr[data-id]:hover, #radar table tr.active { background:var(--shade) }
+#radar td button { font-weight:600; padding:0 }
+#radar .pos { color:var(--up) }
+#radar .neg { color:var(--down) }
+#radar .pill { font-size:13px; color:var(--muted) }
+#radar .fresh, #radar .blue { color:var(--blue) }
+#radar .chart { display:block; width:100%; max-width:440px; margin-top:12px }
+#radar .legend { font-size:13px }
+#radar .dash { color:var(--axis) }
+#radar .line { display:flex; justify-content:space-between; gap:12px; font-size:14px; padding:5px 0; align-items:baseline }
+#radar .pair, #radar .cases { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 40px }
+#radar .cases .card { border-top:1px solid var(--rule); padding-top:16px; margin:8px 0 20px }
+#radar .track { height:6px; background:var(--shade); margin:7px 0 14px }
+#radar .track i { display:block; height:100%; background:var(--blue) }
+#radar .track .normal { background:var(--axis) }
+#radar #detail { white-space:normal; padding:8px 0 16px; font-size:14px }
+#radar #detail .pair { align-items:center }
+#radar summary { cursor:pointer; font-weight:600 }
+#radar .method { font-size:14px }
+#radar .method summary { font-size:16px }
+@media(max-width:660px) {
+  #radar .pair, #radar .cases { display:block }
+  #radar .tools { gap:5px 12px }
+  #radar .tools input { width:100%; margin-top:4px }
+  #radar .navigation { gap:6px; font-size:15px }
+  #radar .switch, #radar nav { width:100%; gap:20px }
+  #radar .metric strong { font-size:19px }
+  #radar .metric .muted, #radar .metric small { font-size:12px }
+  #radar .metrics { column-gap:8px }
+  #radar .card h2 { font-size:18px }
+  #radar table td, #radar table th { padding:10px 4px; font-size:13px }
+  #radar .pill { font-size:12px }
+  #radar #list td:nth-child(4), #radar #list th:nth-child(4), #radar #list td:nth-child(5), #radar #list th:nth-child(5), #radar #list .ticker { display:none }
+  #radar #list table { table-layout:fixed; white-space:normal }
+  #radar #list th:first-child { width:32% }
+  #radar #list th:last-child { width:20% }
+  #radar #list .expanded td { display:table-cell }
+  #radar .note { font-size:13px }
+}

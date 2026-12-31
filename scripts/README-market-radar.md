@@ -1,11 +1,44 @@
-# Market Radar — development and daily refresh
-The personal homepage links to `market-radar.html`, which reads the last verified closing snapshot from `assets/data/market-radar.json`.
+# 市场主线雷达
 
-- Development (local Codex): change `scripts/market_radar.py`, `scripts/test_market_radar.py` and `market-radar.html`; run tests and review the schema. Do not check in local raw HTML, credentials, or holdings. Use a separate branch for substantial changes and update the daily task only if the schema or cadence changes.
-- Scheduled Dot: obtain the latest files from the repository, run the tests and refresh script using the last published JSON. Write **only** the snapshot file, with the current blob SHA; on a conflict fetch again, verify dates and rerun. Never overwrite newer or unvalidated data. No changes to homepage or logic during daily refresh.
-- Install `lxml` in the development environment if not already available. Python 3.9+.
-- Tests (from repository root): `python -m unittest discover -s scripts -p test_market_radar.py`.
-- Refresh after close: `python scripts/market_radar.py --expected-date YYYY-MM-DD` (Shanghai trading date). The script refuses mixed dates, incomplete page ranks, excessive ambiguous IDs, inadequate scoring coverage, unsorted stock lists and non-close stock quotes. Network/access errors preserve the previous file.
-- Source window caveat: board vendor labels 1/5/20-day metrics; historical series can omit trading sessions. They are **screening proxies**, not verified strictly identical trading-day windows. The individual-stock source supplies dated start/end. The public JSON stores limited computed rankings and derived ranks, not all raw data.
-- New-start rules and weights are documented on the page; treat observations as a research shortlist, never orders or trade recommendations. Compare out-of-sample opportunity capture (first appearance date, 5/10/20-session returns, drawdown, transaction costs, false positives) before declaring a validated signal.
-- No API key or login is needed for the current public sources. Respect source access controls; if blocked, retain the previous dated snapshot. Do not assume publication rights to paid or private vendor data.
+页面沿用个人主页的 Jekyll 默认模板和主题切换。多日榜、历史回放、案例复核独立显示。版本 `rs-1` 是研究规则，未验证领先首条新闻，也未验证交易盈利能力。
+
+## 日常交接
+
+1. 只在代码合入 main 后切换。每次从 main 取整个 scripts 目录、`assets/data/radar-study.json` 和最新 `assets/data/market-radar.json`，并记录每日文件的 blob SHA。Python 3.9+，需要 lxml 和系统时区数据。
+2. 上海交易日收盘后在仓库根目录运行以下两条命令。将 YYYY-MM-DD 换成当天上海交易日。行情提供方可能延迟，脚本会核对中财网日榜 15:00 时间及 5 日复权榜的两个日期。
+
+```sh
+python3 -B -m unittest discover -s scripts -p test_market_radar.py
+python3 -B scripts/market_radar.py --expected-date YYYY-MM-DD
+```
+
+3. 读取日志和退出状态。仅在通过全部必要校验且日期前进时，用步骤 1 的 SHA 更新 **唯一的每日文件** `assets/data/market-radar.json`。冲突时重新拉取并复核，禁止覆盖更新的快照。重复日期无操作。失败时保留旧文件，在运行日志记录原因，禁止把错误页、推测值、盘中行情写进快照。尊重数据源访问限制，连接中断或限流时停止。每次完整取数通常需要数分钟。
+4. 保持原通知约定。仅检查新日期及实质变化，日常观察名单不代表交易指令。历史回放、个股案例和旧版信号均不可当成当日新信号。不要自动修改算法、回测文件、网站或任务配置。
+5. 可选参数 `--crypto-scan PATH` 接受本机跟踪器的 v4 扫描。只在运行环境可读到已授权的最近 24 小时扫描时传入。脚本只导出 `marketSymbols` 交集，丢弃额外自选、原始记录、设置等字段。缺少文件时省略参数，保留上次币圈时间，首次没有币圈快照时仅显示独立历史样本。远端任务无法自动读取另一台设备的本地文件。不要把原始扫描上传到仓库。
+
+## 数据约定
+
+- 每日文件从 `schema: 1` 迁移至 `schema: 2`。页面可以先上线，旧版的板块单日榜和个股榜仍可展开，旧版未校验的 5/20 日板块收益和分数不进新榜。首次新版成功刷新才写入新版格式。保留旧 history，不跨版本比较名次。
+- `markets.CN` 与 `markets.US` 各自存储 date、各周期的基准日期 from、benchmark 和 rows。日期按当地最后一个已收盘交易日计算。在上海收盘时美股通常还是上一个交易日。无单独美股定时任务。只在同版本、同池、连续交易日才显示 delta。history 保存最近 250 次记录的两个股票市场排名和触发 ID。同一美股日期可能跨多个上海快照，通知须按市场、日期及 ID 去重。
+- `broad` 保留特特股全市场单日搜索范围，排除重名链接和异常广度，仅保存 20 行摘要。供应方多日字段不参与排行。多日榜按严格 5 日超额排序，不再依赖旧综合分数。实测 2026-12-30 网络安全旧序列的两段起点为 12-15 和 11-19，交易日历要求 12-23 和 12-02。
+- `stock` 为中财网复权个股日榜、5 日榜和近月榜。近月不等于 20 个交易日。`leaders` 对 5 日相对强度前三板块，核对特特股有日期的详情、板块代码及东方财富可见成分代码交集，再与中财网 5 日榜核对代码和期末价。列表可能截断，交集小于 3、身份不符或接口中断时该附加栏不可用，不替代成分，不参与历史回测。实时成分表并非历史成员名册。必要行情校验失败会终止整次刷新。
+- `markets.crypto` 单独列明 UTC 时间、BTC 涨幅和公开合约相对强弱。`assets/data/radar-study.json` 是开发分支生成的静态研究摘要，独立于日常行情。不发布完整原始行情、扫描文件、账户、个人资料或密钥。
+
+## 交易日与数据来源
+
+- [上海证券交易所 2025](https://www.sse.com.cn/disclosure/announcement/general/c/c_20241223_10767108.shtml)、[2026](https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20251222_10802510.shtml)、[2027](https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20261224_10842072.shtml)。[纽交所 2025](https://www.nyse.com/publicdocs/ICE_NYSE_2025_Yearly_Trading_Calendar.pdf)、[2025-01-09 临时休市](https://www.nyse.com/publicdocs/nyse/markets/american-options/rule-interpretations/2025/National_Day_of_Mourning_20250102.pdf)、[2026–2027](https://www.nyse.com/trade/hours-calendars)。周末调休不开市。未配置年份直接失败，每年和临时休市时由开发者更新。
+- A 股使用[东方财富](https://quote.eastmoney.com/center/boardlist.html)板块价格指数和沪深 300，案例个股用前复权行情。美股使用[腾讯行情](https://gu.qq.com/)的 [11 只行业 ETF](https://www.ssga.com/us/en/intermediary/capabilities/equities/sector-investing/select-sector-etfs) 与 SPY 的收盘价格，不含现金分红。样本从 2025-12-08 起，避开 [12 月拆股](https://www.ssga.com/library-content/products/fund-docs/etfs/us/information-schedules/ap-notice/notice-to-aps-stock-splits-11-21-25.pdf)。单日异常跳变触发人工检查，新增拆股必须复核。
+- 1/5/20/60/120 日一律用 T 与 T−N 收盘价计算，须完整覆盖 N+1 个交易日。不前填、不向前找更早的价格。拒绝跨日期、缺失、重复、乱序和非法价格。个股遇停牌时相关窗口空缺。供应商修订和事后复权仍可能影响历史结果。
+
+## 复算研究
+
+在本地使用独立缓存和输出路径，勿在公开仓库保存源文件。空缓存会取公开日线，复用相同截止日缓存可离线重算。省略可选参数时报告只含股票市场。若要复现币圈统计，需有相同时段的原始历史扫描。
+
+```sh
+python3 -B scripts/radar_study.py --cache /tmp/radar-20261230 --output /tmp/radar-study.json
+```
+
+- 研究期间为 2026-01-01 至 2026-12-30，A 股另以 2025 年 3 至 12 月复核。26 个板块取自收集时取得完整日线的固定研究池，已去掉重复的电子化学品三级序列。其余部分请求断连。11 只美股 ETF 覆盖标普 500 行业。固定池存在事后选样、分类调整和幸存者偏差。板块可重叠，未构造历史全市场含退市股票的成分面板。个股案例不计入板块捕获率。
+- 信号只能使用当日及此前的价格。5 日涨幅至少 2%，5 日超额至少 1.5 个百分点，至少 3 天上涨。触发后静默 10 个交易日。标签单独计算，10 日涨幅至少 8% 且跑赢基准至少 5 个百分点的首次跨越为 T，间隔需超过 20 个交易日。区间开始前看 T−14 至 T−10，达标前看 T−10 至 T−1，两者不能相加。对照为各标的所有可评估日期的信号覆盖率，按达标次数加权。
+- 提醒后 10 日内没有新达标事件即误报。样本末尾不足 10 日者单列。收益从次日开盘到第 5/10/20 日收盘，按终值扣 0.2% 往返假设成本，回撤为开盘入场至逐日收盘的峰谷跌幅。没有模拟涨跌停排队、流动性或组合净值，指数不可直接成交。命中不等于赚钱。
+- 币圈用当次可见的公开合约池，每隔至少 24 小时取首条完整记录，按 24 小时相对 BTC 涨幅取前 10%。观察 24 至 30 小时内首次复查，涨幅至少 5% 且跑赢 BTC 至少 5 个百分点记为强势。窗口缺失、币种缺价与未结算数单列。未计资金费、手续费或滑点，稀疏扫描回撤属于低估。所用样本可能受 BTC 下跌触发机制影响。
