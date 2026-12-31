@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+private/
+results/
+*.csv
+*.csv.gz
+*.parquet
+*.zip
+*.env
+concept_tmp/
+crypto_tmp/
+*.sqlite*
+preview.html
+.venv/
+crypto_raw/
