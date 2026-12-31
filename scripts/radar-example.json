@@ -1,0 +1,23 @@
+{
+  "schema": "radar.signal/1",
+  "market": "CN",
+  "session": "2026-12-30",
+  "available_at": "2026-12-30T16:10:00+08:00",
+  "universe_id": "demo-1",
+  "benchmark_id": "demo-median",
+  "rule_version": "demo-v1",
+  "source_revision": 1,
+  "data_status": "official",
+  "expected_count": 5,
+  "observed_count": 5,
+  "signals": [
+    {
+      "code": "A",
+      "signal_id": "502956ddffba6227bfe013e7628918f5"
+    },
+    {
+      "code": "B",
+      "signal_id": "df61ef41d0966363eb126d9ecac191cc"
+    }
+  ]
+}

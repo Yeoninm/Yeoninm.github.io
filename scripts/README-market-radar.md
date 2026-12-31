@@ -43,3 +43,20 @@ python3 -B scripts/radar_study.py --cache /tmp/radar-20261230 --output /tmp/rada
 - 信号只能使用当日及此前的价格。5 日涨幅至少 2%，5 日超额至少 1.5 个百分点，至少 3 天上涨。触发后静默 10 个交易日。标签单独计算，10 日涨幅至少 8% 且跑赢基准至少 5 个百分点的首次跨越为 T，间隔需超过 20 个交易日。区间开始前看 T−14 至 T−10，达标前看 T−10 至 T−1，两者不能相加。对照为各标的所有可评估日期的信号覆盖率，按达标次数加权。
 - 提醒后 10 日内没有新达标事件即误报。样本末尾不足 10 日者单列。收益从次日开盘到第 5/10/20 日收盘，按终值扣 0.2% 往返假设成本，回撤为开盘入场至逐日收盘的峰谷跌幅。没有模拟涨跌停排队、流动性或组合净值，指数不可直接成交。命中不等于赚钱。
 - 币圈用当次可见的公开合约池，每隔至少 24 小时取首条完整记录，按 24 小时相对 BTC 涨幅取前 10%。观察 24 至 30 小时内首次复查，涨幅至少 5% 且跑赢 BTC 至少 5 个百分点记为强势。窗口缺失、币种缺价与未结算数单列。未计资金费、手续费或滑点，稀疏扫描回撤属于低估。所用样本可能受 BTC 下跌触发机制影响。
+
+## L2 影子接口 radar.signal/1
+
+运行 `python3 -B -m unittest discover -s scripts -p test_radar_contract.py`。合成文件 [radar-example.json](radar-example.json) 模拟已收盘的正式数据，所有代码、数量、时间和判定都仅供测试。用 [radar_contract.py](radar_contract.py) 的 `accept(previous, doc, scope, decision_at)` 做影子验收。返回保留的快照、可用的新 ID 及原因。没有任何通知、文件覆盖或联网操作。
+
+| 字段 | 约定 |
+| --- | --- |
+| schema | 固定字符串 radar.signal/1 |
+| market、universe_id、benchmark_id、rule_version | 共同组成调用端预先批准的 scope，按市场、当时可见的池版本、基准和规则隔离状态。禁止从待验文件反推授权 |
+| session | YYYY-MM-DD，对应最近完整交易日。CN 上海 15 时，US 纽约保守按 16 时，休市回退。CRYPTO 为完整 UTC 自然日，次日零点结束。零散 24 小时扫描单列 |
+| available_at | 该修订实际首次可读时间，含 UTC 偏移量。不得早于收盘或晚于独立传入的 decision_at。无当时证据的历史数据仅可回放 |
+| source_revision | 每个 session 从正整数开始的来源修订号。已采纳的同日修订另存审计，不重发或更改当日结果 |
+| data_status | official 正式、replay 回放、stale 过期、missing 缺失。只有通过全部校验的正式版本才可更新影子状态 |
+| expected_count、observed_count | 上游先按每个来源的批准名单核对身份与日期，写入应有和实际有效的不同标的数。两者须相等且为正，计数本身不能代替名单核实 |
+| signals | 当日新信号列表，元素含稳定的 code 和 signal_id。用 signal_id(doc, code) 对 schema、scope 四字段、session、code 的紧凑 JSON 数组取 SHA-256 前 32 位十六进制。重复、缺失、错码都保留上次有效状态。合法空数组表示无提醒 |
+
+`replay` 只接收本地固定池 rs-1 结果，拒绝名单变化，不升级为正式数据。保留首次观察、首次重点入选和实际送达各自的时间与版本。任何显示记录均不能推断已发通知。G2-01 的 `choose` 在同主题与当时成分证据均吻合时共享冷却，迟到修订不回写，证据不足标待核。按代码的主实验保持独立。
