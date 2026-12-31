@@ -10,7 +10,7 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .muted, #radar .small, #radar .note, #radar footer { color:var(--muted); font-size:14px }
 #radar .note, #radar #context { margin:10px 0 16px; line-height:1.65 }
 #radar .small { font-size:12px }
-#radar .lead { margin:20px 0; line-height:1.85 }
+#radar .lead { font-size:16px; color:inherit; margin:20px 0; line-height:1.85 }
 #radar .card { min-width:0; margin:22px 0 }
 #radar .card h2 { border:0; padding:0; margin:0; font-size:20px }
 #radar .card h3 { font-size:16px; margin:16px 0 4px }
@@ -60,7 +60,7 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
   #radar .card h2 { font-size:18px }
   #radar table td, #radar table th { padding:10px 4px; font-size:13px }
   #radar .pill { font-size:12px }
-  #radar #list td:nth-child(4), #radar #list th:nth-child(4), #radar #list td:nth-child(5), #radar #list th:nth-child(5), #radar #list .ticker { display:none }
+  #radar #list td:nth-child(n+5), #radar #list th:nth-child(n+5), #radar #list .ticker { display:none }
   #radar #list table { table-layout:fixed; white-space:normal }
   #radar #list th:first-child { width:32% }
   #radar #list th:last-child { width:20% }

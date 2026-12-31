@@ -3,37 +3,23 @@ layout: default
 title: 市场主线雷达
 ---
 <link rel="stylesheet" href="./assets/css/year-archive.css">
-<link rel="stylesheet" href="./assets/radar.css">
+<link rel="stylesheet" href="./assets/radar.css?v=1">
 <main id="radar" lang="zh-CN">
-<h2>市场主线雷达</h2>
-<div class="navigation">
-  <div class="switch" id="markets" aria-label="选择市场">
-    <button data-value="CN" aria-pressed="true">A 股</button>
-    <button data-value="US" aria-pressed="false">美股</button>
-    <button data-value="crypto" aria-pressed="false">加密货币</button>
-  </div>
-<nav id="views" aria-label="选择视图">
-  <button data-value="watch" aria-pressed="true">强势跟踪</button>
-  <button data-value="review" aria-pressed="false">回测结果</button>
-  <button data-value="examples" aria-pressed="false">A 股案例</button>
-</nav>
-</div>
-<p class="muted" id="context">正在核对行情与回测日期…</p>
-<div id="failure" role="alert" hidden></div>
-<div id="root" aria-live="polite"></div>
-<details class="method year-archive">
-<summary>数据来源与口径</summary>
-<p>股票市场按当地交易所日历计算。N 日涨幅取当日收盘与向前第 N 个交易日收盘的比值减一，区间内缺日就停算。A 股采用东方财富 26 条板块指数，基准为沪深 300。美股采用腾讯行情的 11 只行业 ETF 与 SPY，比较价格涨幅，未计现金分红。两地各按自己的收盘日更新。</p>
-<p>股票市场的提醒条件为 5 日涨幅至少 2%，跑赢基准至少 1.5 个百分点，且 5 天中至少 3 天上涨。同一标的触发后暂停 10 个交易日。近 3 个交易日触发且 5 日仍跑赢基准的标为“新信号”。5 日和 20 日均上涨且均跑赢基准的标为“持续走强”。20 日跑赢、5 日跑输的标为“走弱”。这些状态用于浏览，回测统计的是触发日。</p>
-<p>加密货币采用 Binance USDT 永续合约的已收盘 5 分钟线。范围限当次 CoinGecko 市值前 150 名中能核对的公开合约，不包含额外自选。按过去 24 小时涨幅减 BTC 涨幅排名。历史记录的采样时间不规则。</p>
-<p>案例、成分交集和个股榜仅用于复核。没有用今天的成分股倒推过去的龙头，也没有用新闻为历史信号打分。研究记录不构成投资建议。</p>
-<div class="links">
-<a href="https://quote.eastmoney.com/center/boardlist.html">东方财富</a><a href="https://gu.qq.com/">腾讯行情</a><a href="https://www.tetegu.cn/concept/">特特股</a><a href="https://quotedx.cfi.cn/data_ndkA0A1934A1935A36.html">中财网</a>
-<a href="https://www.sse.com.cn/disclosure/dealinstruc/closed/">上交所日历</a><a href="https://www.nyse.com/trade/hours-calendars">NYSE 日历</a>
-<a href="https://www.ssga.com/us/en/intermediary/capabilities/equities/sector-investing/select-sector-etfs">行业 ETF</a>
-<a href="https://github.com/Yeoninm/Yeoninm.github.io/tree/codex/radar-trading-sessions/scripts">计算与测试</a>
-</div>
-</details>
-<footer>仅供研究 · 收盘数据有延迟</footer>
+  <h2>市场主线雷达</h2>
+  <p class="muted" id="context" role="status">正在读取收盘快照…</p>
+  <div id="root"></div>
+  <noscript>请启用 JavaScript 查看收盘快照。</noscript>
+  <details class="method year-archive">
+    <summary>数据来源与口径</summary>
+    <p>比较对象为同一日可评分的 A 股板块。综合分按涨幅、上涨广度和资金流入的百分位加权。近 5 日占 40%，近 20 日占 25%，当日占 15%，上涨广度与每只成分股的 5 日净流入各占 10%。</p>
+    <p>“新信号”沿用快照的“新启动观察”，不代表首次上榜。持续走强要求近 5 日和近 20 日涨幅都进入前 20%，且近 5 日为正。名次变化相对上一份可比快照，向上表示名次提升。相近名称可能有成分重叠。</p>
+    <p>表中合并快照各榜已公开的非风格板块，按板块链接去重，综合名次可能不连续。板块近 5 日和 20 日沿用来源口径，日期可能有缺口，仅作筛查。个股榜按中财网的复权区间计算。</p>
+    <div class="links">
+      <a href="https://www.tetegu.cn/concept/">板块来源</a>
+      <a href="https://quotedx.cfi.cn/data_ndkA0A1934A1935A36.html">个股来源</a>
+      <a href="https://github.com/Yeoninm/Yeoninm.github.io/blob/main/scripts/market_radar.py">计算方法</a>
+    </div>
+  </details>
+  <footer>仅供研究 · 收盘数据有延迟</footer>
 </main>
-<script src="./assets/radar.js"></script>
+<script src="./assets/radar.js?v=1"></script>

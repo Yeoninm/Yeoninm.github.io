@@ -172,8 +172,10 @@ if __name__ == '__main__':
     parser.add_argument('--crypto-scans', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    if args.output.name == 'market-radar.json':
-        parser.error('research must not write the daily snapshot')
+    root = Path(__file__).resolve().parents[1]
+    if args.output.name == 'market-radar.json' or any(root in x.resolve().parents or root == x.resolve()
+                                                      for x in (args.output, args.cache)):
+        parser.error('keep research inputs and outputs outside the repository and separate from V1')
     study = build(args.cache, args.crypto_scans)
     args.output.write_text(json.dumps(study, ensure_ascii=False, allow_nan=False, indent=1)+'\n',
                            encoding='utf-8')

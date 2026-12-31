@@ -146,14 +146,17 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result['forward']['10']['count'],1)
 
     def test_report_reconciles(self):
-        doc=json.loads((Path(__file__).resolve().parents[1]/'assets/data/radar-study.json').read_text())
-        self.assertEqual(doc['version'],VERSION)
+        # Use a complete artificial panel so tests never depend on a private report.
         for m in PANELS:
-            rows=doc['markets'][m]['rows']
+            days=sessions(m,END)[-160:]
+            panel={k:{'name':k, 'bars':flat(130)+[(109,109)]*30} for k in PANELS[m]}
+            panel[BENCH[m]]={'name':'benchmark','bars':flat(160)}
+            rows=current(m,days,panel)['rows']
             self.assertEqual(set(PANELS[m]),{r['id'] for r in rows})
             for r in rows:
                 self.assertEqual(r['trace'][-1],r['r20'])
-            s=doc['stats'][m]
+            s=summarize(days,panel,m,PANELS[m])
+            self.assertGreater(s['events'],0)
             self.assertEqual(len(s['episodes']),s['events'])
             self.assertEqual(sum(bool(x['signal']) for x in s['episodes']),s['hits'])
             self.assertEqual(sum(bool(x['early']) for x in s['episodes']),s['earlyHits'])

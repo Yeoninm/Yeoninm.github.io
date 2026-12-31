@@ -231,6 +231,8 @@ def refresh(old, ds, now, crypto_scan=None):
 
 def main(args):
     output = Path(args.output)
+    if Path(__file__).resolve().parents[1] in output.resolve().parents or output.name == 'market-radar.json':
+        raise ValueError('research output must be outside the repository and separate from V1')
     original = output.read_bytes() if output.exists() else None
     old = json.loads(original) if original is not None else {}
     now = datetime.now(TZ)
@@ -254,7 +256,7 @@ def main(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--output', default='assets/data/market-radar.json')
+    parser.add_argument('--output', required=True, help='private shadow file outside checkout')
     parser.add_argument('--expected-date', help='most recently completed Shanghai trading date')
     parser.add_argument('--crypto-scan', help='optional local v4 scan, only its public market subset is exported')
     main(parser.parse_args())
