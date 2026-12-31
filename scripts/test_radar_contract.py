@@ -71,3 +71,22 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(choose(ranked,[],proof,self.at,3)[0],['A','A2','B'])
         proof[1]['members_digest'] = None
         self.assertEqual(choose(ranked,[],proof,self.at,3),(['A','A2','B'],['A2']))
+
+    def test_independent_membership_and_observation(self):
+        from radar_contract import admit
+        manifest = dict(market='CN',universe_id='demo-1',valid_from='2026-12-01',valid_until='2026-12-31',
+                        available_at='2026-11-30T10:00:00Z',codes=list('ABCDE'))
+        log = dict(**self.scope,received_at=self.doc['available_at'],session=self.doc['session'],
+                   source_revision=1,data_status='official',codes=list('ABCDE'),triggered_codes=['A','B'])
+        def run(d,m=manifest,o=log):
+            return admit(self.old,d,self.scope,self.at,manifest=m,observation=o)
+        self.assertEqual(run(self.doc)[2],'accepted')
+        other = dict(self.doc,signals=[dict(code='OTHER',signal_id=signal_id(self.doc,'OTHER'))])
+        self.assertEqual(run(other)[2],'universe')
+        for d,m,o in [(self.doc,manifest,None),(self.doc,None,log),
+                      (self.doc,manifest,dict(log,received_at='2026-12-31T10:00:00Z')),
+                      (self.doc,manifest,dict(log,codes=list('ABCDD'))),
+                      (self.doc,manifest,dict(log,triggered_codes=['C'])),
+                      (self.doc,dict(manifest,available_at='2027-01-01T00:00:00Z'),log),
+                      (dict(self.doc,expected_count=4,observed_count=4),manifest,log)]:
+            self.assertEqual(run(d,m,o)[:2],(self.old,()))

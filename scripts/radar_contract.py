@@ -138,3 +138,29 @@ def choose(ranked, blocked, evidence, as_of, k):
             picked.append(code)
             used.add(group)
     return picked, sorted(uncertain)
+
+
+def admit(previous, doc, scope, decision_at, *, manifest, observation):
+    """Integration boundary. Supply two independent trusted records, never fields from doc."""
+    checked = accept(previous,doc,scope,decision_at)
+    if checked[2] != 'accepted':
+        return checked
+    try:
+        if (manifest['universe_id'] != scope['universe_id'] or manifest['market'] != scope['market']
+                or not manifest['valid_from'] <= doc['session'] <= manifest['valid_until']
+                or stamp(manifest['available_at']) > stamp(decision_at)):
+            return previous, (), 'manifest'
+        approved, observed = manifest['codes'], observation['codes']
+        if (not isinstance(approved,list) or not isinstance(observed,list)
+                or len(set(approved)) != len(approved) or set(approved) != set(observed)
+                or len(observed) != len(approved) or len(approved) != doc['expected_count']
+                or any(item['code'] not in approved for item in doc['signals'])):
+            return previous, (), 'universe'
+        if (any(observation[k] != doc[k] for k in (*FIELDS,'session','source_revision'))
+                or observation['data_status'] != 'official'
+                or stamp(observation['received_at']) != stamp(doc['available_at'])
+                or {x['code'] for x in doc['signals']} != set(observation['triggered_codes'])):
+            return previous, (), 'observation'
+    except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
+        return previous, (), 'unverified'
+    return checked
