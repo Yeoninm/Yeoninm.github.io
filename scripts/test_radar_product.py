@@ -135,7 +135,8 @@ class Public(unittest.TestCase):
                 public_files(self.folder)
             p.unlink()
         (self.folder/'scripts').rmdir()
-        public_files(self.folder)
+        with self.assertRaises(ValueError):
+            public_files(self.folder)
         (self.folder/'notes.html').write_text('<body>合成分组 25</body>')
         with self.assertRaises(ValueError):
             public_files(self.folder)
@@ -148,7 +149,8 @@ class Public(unittest.TestCase):
             shutil.copyfile(ROOT/'assets'/js,d.parent/js)
         for p in self.source.glob('radar-current-*.json'):
             shutil.copyfile(p,d/p.name)
-        run(self.source,self.folder)
+        with self.assertRaises(ValueError):
+            run(self.source,self.folder)
         (d/'radar-current-us.json').write_text('{}')
         with self.assertRaises(ValueError):
             run(self.source,self.folder)
@@ -166,3 +168,17 @@ class Public(unittest.TestCase):
         result=subprocess.run(cmd,capture_output=True)
         self.assertEqual(result.returncode,2)
         self.assertIn(b'Preserve',result.stderr)
+
+
+    def test_borrowed_source_and_different_issuer_cannot_self_verify(self):
+        from radar_current import validate_fields
+        doc=deepcopy(self.doc)
+        core=doc['records'][-1]['core'][0]
+        core.update(id='cn-green-hydrogen',name='绿色制氢',why='电解槽订单上调')
+        core['representatives'][0]['name']='制氢材料'
+        # The links and all timestamps are real. Schema checks alone should still pass.
+        validate_fields(doc,'CN',datetime.now(timezone.utc))
+        self.rejects(doc)
+        doc=deepcopy(self.doc)
+        doc['records'][-1]['core'][0]['representatives'].reverse()
+        self.rejects(doc)

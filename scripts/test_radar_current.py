@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from radar_current import append, expires, lifespan, local, verify
+from radar_current import append, expires, lifespan, local, verify, validate_fields, install
 
 DATA = Path(__file__).resolve().parents[1]/'assets'/'data'
 NOW = datetime(2026,12,31,8,0,tzinfo=timezone.utc)
@@ -97,7 +97,9 @@ class Current(unittest.TestCase):
             original=load('CRYPTO')
             original['records']=original['records'][:1]
             r=entry(original)
-            append(path,'CRYPTO',r,NOW)
+            path.write_text(json.dumps(original),encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'unreviewed'):
+                install(path,'CRYPTO',original,NOW)
             saved=path.read_bytes()
             for bad in [r,dict(r,asOf='2026-12-30T07:00:00+00:00'),dict(r,status='missing')]:
                 with self.assertRaises(ValueError):
@@ -107,11 +109,22 @@ class Current(unittest.TestCase):
                 append(path,'US',entry(load('US')),NOW)
             self.assertEqual(path.read_bytes(),saved)
 
+    def test_install_only_next_reviewed_record(self):
+        with tempfile.TemporaryDirectory() as name:
+            path=Path(name)/'radar-current-cn.json'
+            doc=load('CN')
+            install(path,'CN',doc,NOW)
+            self.assertEqual(json.loads(path.read_text()),doc)
+            with self.assertRaisesRegex(ValueError,'not the next'):
+                install(path,'CN',doc,NOW)
+
     def test_verified_empty_market_does_not_invent_a_leader(self):
         d=load('US')
         d['records']=d['records'][:1]
         d['records'][0]['watch']=[]
-        self.assertEqual(verify(d,'US',NOW)['records'][0]['core'],[])
+        self.assertEqual(validate_fields(d,'US',NOW)['records'][0]['core'],[])
+        with self.assertRaisesRegex(ValueError,'unreviewed'):
+            verify(d,'US',NOW)
         with self.assertRaises(ValueError):
             verify(d,'CRYPTO',NOW)
 

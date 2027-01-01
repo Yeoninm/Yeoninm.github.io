@@ -117,7 +117,32 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
         validReviewDates(key,v,r)&&v.result===null&&url(v.source)));
   }
 
-  function check(doc,key) {
+  // Frozen releases only. Do not derive these digests from the incoming feed.
+  const reviewed={"CN":["b98945906093e67573698b43a1faa89ac3180dfa37fc5d8b549620b19e4eb681"],"US":["3e729d8dfc6ac5dfb1dd88692ae1bb5d9cedc63e4cbbecd6f8a6116c351846bd","a6fba603ac604eab07b066fbf4219ff131dd8dad17ec61f4e3ccd6a4561e86a1"],"CRYPTO":["dd8562030a39dd019fda05c92a5b23331c604ff72c868be6e50c54327e1c0f0a","a09972310dabdcbcc5ffc55c14f38e89fde6f97350cff4920b2d600539309822"]};
+  function canonical(v){
+    if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';
+    if(v!==null&&typeof v==='object')
+      return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
+    return JSON.stringify(v);
+  }
+  function binding(key,hex,prior){
+    if(!reviewed[key].includes(hex)||(!prior&&reviewed[key].at(-1)!==hex))
+      throw Error('unreviewed version');
+  }
+  function check(doc,key,prior=true) {
+    const parsed=validate(doc,key);
+    binding(key,require('node:crypto').createHash('sha256').update(canonical(doc),'utf8').digest('hex'),prior);
+    return parsed;
+  }
+  async function trusted(doc,key,prior=false) {
+    const parsed=validate(doc,key);
+    const data=new TextEncoder().encode(canonical(doc));
+    const digest=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',data));
+    binding(key,Array.from(digest,b=>b.toString(16).padStart(2,'0')).join(''),prior);
+    return parsed;
+  }
+
+  function validate(doc,key) {
     if(!shape(doc,'schema market zone records')||!Object.hasOwn(clocks,key)||doc.schema!=='radar.current/1'||doc.market!==key||doc.zone!==clocks[key][0]||
        !Array.isArray(doc.records)||!doc.records.length)throw Error('wrong market');
     let prev=null;
@@ -206,11 +231,11 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
   async function load(root) {
     const key=root.dataset.current,storageKey='radar.current/1/'+key;
     let previous;
-    try {previous=check(JSON.parse(localStorage.getItem(storageKey)),key)} catch {}
+    try {previous=await trusted(JSON.parse(localStorage.getItem(storageKey)),key,true)} catch {}
     try {
       const res=await fetch('./assets/data/radar-current-'+key.toLowerCase()+'.json',{cache:'no-cache',signal:AbortSignal.timeout(12000)});
       if(!res.ok)throw Error('unavailable');
-      const doc=await res.json(),current=check(doc,key);
+      const doc=await res.json(),current=await trusted(doc,key);
       if(previous&&(Date.parse(current.row.asOf)<Date.parse(previous.row.asOf)||
          Date.parse(current.row.issuedAt)<Date.parse(previous.row.issuedAt)))throw Error('older than saved record');
       render(root,key,current,false);

@@ -47,11 +47,27 @@ def renderer(doc,market,script):
 
 def public_files(site):
     require(site.is_dir() and site.resolve()!=ROOT,'use a separate built site')
+    require(not site.is_symlink(),'symlink root')
+    # Trust the separately reviewed release inventory, never a manifest from the build.
+    approved=json.loads((ROOT/'scripts/radar-release.json').read_bytes(),object_pairs_hook=unique)
+    expected=approved['paths']
+    require(approved['count']==len(expected)>0,'incomplete inventory')
+    seen=set()
     for path in site.rglob('*'):
         name=path.relative_to(site).as_posix()
         require(not path.is_symlink() and not INTERNAL_PATH.search(name),'internal file in public artifact')
+        if path.is_dir():
+            continue
+        require(path.is_file() and path.stat().st_nlink==1,'unsupported artifact')
+        key=sha256(name.encode('utf-8')).hexdigest()
+        require(key not in seen and expected.get(key)==sha256(path.read_bytes()).hexdigest(),
+                'unexpected path or bytes')
+        seen.add(key)
         if path.is_file() and path.suffix.lower() in ('.htm','.html','.js','.json'):
             require(not INTERNAL_BODY.search(path.read_text(encoding='utf8')),'diagnostic payload in artifact')
+
+
+    require(seen==expected.keys(),'missing output')
 
 
 def run(data,site=None):
@@ -61,13 +77,13 @@ def run(data,site=None):
         page=(site/'market-radar.html').read_text(encoding='utf8')
         require('assets/radar-current.js' in page and all(f'data-current="{k}"' in page for k in MARKETS),
                 'missing public renderer')
-        for path in ['assets/radar-current.js','assets/radar-history.js','assets/radar.js','assets/radar-audit.js']:
-            require((site/path).read_bytes()==(ROOT/path).read_bytes(),'different renderer version')
+        script=site/'assets/radar-current.js'
     for key in MARKETS:
         name='radar-current-'+key.lower()+'.json'
         doc,digest=read_feed(data/name,key)
         renderer(doc,key,script)
         if site:
+            verify(doc,key,datetime.now(timezone.utc),latest=True)
             require(sha256((site/'assets/data'/name).read_bytes()).hexdigest()==digest,'changed payload')
         print(key,doc['records'][-1]['issuedAt'],digest)
     if site is None:

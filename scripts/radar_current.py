@@ -1,5 +1,6 @@
 """Validate and append one public manual assessment. Never writes the V1 snapshot."""
 import argparse
+from hashlib import sha256
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -96,7 +97,7 @@ def validate_expiry(market,observed,issued,value):
     require(issued<expiry<=limit,'invalid validity window')
 
 
-def verify(doc, market, now):
+def validate_fields(doc, market, now):
     fields(doc,'schema market zone records')
     require(doc['schema']==SCHEMA and doc['market']==market and doc['zone']==CLOSE[market][0])
     require(isinstance(doc['records'],list) and doc['records'])
@@ -173,7 +174,28 @@ def verify(doc, market, now):
     return doc
 
 
-def append(path, market, entry, now=None):
+def approval_digest(doc):
+    return sha256(json.dumps(doc,ensure_ascii=False,sort_keys=True,separators=(',',':'),
+                             allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def approved(market):
+    # Trusted release code, not a sidecar supplied by the candidate or destination.
+    source=(Path(__file__).resolve().parents[1]/'assets/radar-current.js').read_text(encoding='utf-8')
+    lines=[line.strip()[len('const reviewed='):-1] for line in source.splitlines()
+           if line.strip().startswith('const reviewed=')]
+    require(len(lines)==1,'missing review register')
+    return json.loads(lines[0])[market]
+
+
+def verify(doc,market,now,latest=False):
+    validate_fields(doc,market,now)
+    pins=approved(market)
+    require(approval_digest(doc) in (pins[-1:] if latest else pins),'unreviewed version')
+    return doc
+
+
+def prepare(path, market, entry, now=None):
     now = now or datetime.now(timezone.utc)
     zone = CLOSE[market][0]
     require(path.name=='radar-current-'+market.lower()+'.json','wrong output')
@@ -186,11 +208,25 @@ def append(path, market, entry, now=None):
     row['validUntil'] = expires(market,observed)
     require(now<stamp(row['validUntil']),'stale observation')
     doc['records'].append(row)
-    verify(doc,market,now)
+    validate_fields(doc,market,now)
+    return doc
+
+
+def install(path,market,doc,now):
+    require(path.name=='radar-current-'+market.lower()+'.json','wrong output')
+    verify(doc,market,now,latest=True)
+    if path.exists():
+        old=verify(json.loads(path.read_text(encoding='utf-8')),market,now)
+        require(doc['records'][:-1]==old['records'],'not the next reviewed update')
     with NamedTemporaryFile(mode='w',encoding='utf-8',dir=path.parent,delete=False) as f:
         json.dump(doc,f,ensure_ascii=False,indent=2,allow_nan=False)
         f.write('\n')
     os.replace(f.name,path)
+
+
+def append(path,market,entry,now=None):
+    now=now or datetime.now(timezone.utc)
+    install(path,market,prepare(path,market,entry,now),now)
 
 
 if __name__=='__main__':
@@ -198,6 +234,24 @@ if __name__=='__main__':
     parser.add_argument('--market',choices=CLOSE,required=True)
     parser.add_argument('--entry',type=Path,required=True)
     parser.add_argument('--directory',type=Path,required=True)
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument('--proposal',type=Path,help='write an unapproved, nonpublic candidate outside the checkout')
+    group.add_argument('--install-reviewed',action='store_true',help='install only an independently approved document')
     args=parser.parse_args()
     name='radar-current-'+args.market.lower()+'.json'
-    append(args.directory/name,args.market,json.loads(args.entry.read_text(encoding='utf-8')))
+    path=args.directory/name
+    incoming=json.loads(args.entry.read_text(encoding='utf-8'))
+    now=datetime.now(timezone.utc)
+    if args.proposal:
+        target=args.proposal.resolve()
+        require(Path(__file__).resolve().parents[1] not in target.parents and target!=path.resolve(),
+                'proposal must be outside the site')
+        candidate=prepare(path,args.market,incoming,now)
+        with target.open('x',encoding='utf-8') as f:
+            json.dump(candidate,f,ensure_ascii=False,indent=2,allow_nan=False)
+            f.write('\n')
+        print('Unapproved candidate',approval_digest(candidate))
+    elif args.install_reviewed:
+        install(path,args.market,incoming,now)
+    else:
+        append(path,args.market,incoming,now)
