@@ -339,3 +339,17 @@ python3 -B scripts/radar_product.py --data "$DATA" --site "$SITE"
 - 使用 python3 -B scripts/radar_audit.py --inputs "$LAB/inputs" 从冻结 tdx.csv 原池重建并比对全部 635 段。商业航天 880548 在 401 个原始板块内。213 个有事件的代码不能表示完整分类。相同日期必须同时满足代码一致和 basis=r5 才能记作规则覆盖。
 - panel-2 版在日志冻结本期主体集合摘要，逐窗记录 eligible、expected 和 status。同数量换员、缺资料或预热不足均不输出未标记的交集基准。成交额比较同样要求同组身份。批次可用时间覆盖全部成员和基本面披露到达时点，早于判定。换版本须新建私有日志目录。旧观察终止与再发现规则待 #4 冻结，未据此评判历史提前量。
 - 两小时检查器的分支版可识别 RADAR-ACCEPT-01 与 P0 派单，engineering-ready 保持开放。只读轮询不计作 A5 真实信号到达。未自动安装或授权执行。
+
+## L10 真实历史复跑（仅限本地研究）
+
+基准保留 f9ba6a34 的 FWD-01。用原有三个输入文件及 crypto_volume.csv，分别运行 tdx、us、crypto 的 new 和 restart。所有目标目录必须新建在仓库外。原件和明细不提交。只验证旧开发样本，时间不等同于历史数据到达时刻。
+
+```sh
+python3 -B scripts/radar_forward.py --inputs "$LAB/inputs" --output "$LAB/cn-baseline" --market tdx --group new
+python3 -B scripts/radar_l10_panel.py --inputs "$LAB/inputs" --source "$LAB/L10-20270102/sources" --dest "$LAB/L10-20270102/extension"
+python3 -B -m unittest discover -s scripts -p test_radar_l10_panel.py
+```
+
+- 来源目录中的 french.zip 为 [Kenneth French 49 行业日收益](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_Daily_CSV.zip) 的 CRSP 202610 版。只读市值加权表。历史数值存在修订，单独全段复跑，禁止把修订差异记为算法增益。原始归档与新文件各自锁定，版本不符先停。
+- [Coin Metrics](https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD,volume_reported_spot_usd_1d&start_time=2026-05-01&end_time=2026-12-31&page_size=1000) 仅将 assets 改为原池小写代码，按每个代码保存为 btc-daily.json 等。按列名排序拼接原始响应核摘要。按 UTC 核对 23 天重叠期、22 个相邻价格收益和成交额，再用原始最后一日作衔接。停更、缺失、重复、翻页或版本变化一律拦截。
+- coverage.json 保存起止时间、版本摘要和覆盖。各市场各状态分开统计。alerts.csv 是逐条发信模拟，events.csv 是去重事件。misses.csv 按首个合格窗口当日的冷却和名次标注漏报，归因只针对该日。attribution.csv 将落空提醒按绝对涨幅、超额、同池名次、持续性顺序记首个失败条件。FWD-01 命中不能等同于 G5 爆发前命中。板块、行业组合和单币均是代理，不能当成逐日真实成员。
