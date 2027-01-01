@@ -61,7 +61,28 @@ python3 -B scripts/radar_study.py --cache /tmp/radar-20261230 --output /tmp/rada
 
 `replay` 只接收本地固定池 rs-1 结果，拒绝名单变化，不升级为正式数据。保留首次观察、首次重点入选和实际送达各自的时间与版本。任何显示记录均不能推断已发通知。G2-01 的 `choose` 在同主题与当时成分证据均吻合时共享冷却，迟到修订不回写，证据不足标待核。按代码的主实验保持独立。
 
-## L4 本地接单器试运行
+## 本机定时读取（L8）
+
+经用户授权，开发期使用 macOS 用户级 LaunchAgent `io.github.yeoninm.radar-inbox`。登录后和每 7200 秒以系统 Python 隔离运行本机审核过的 `radar_watch.py --immediate` 副本。只读固定 GitHub 仓库 #1–4，按 #2 所有者派单和回执整理本机待办。模型调用、执行、发信、写入 GitHub 和部署均不在定时任务中。只有工程会话核实输入与权限后才实际签收。睡眠、未登录或网络故障会推迟检查。
+
+- 只认所有者数字 ID、登录名、OWNER 身份及指定 Issue。支持 L8-COVERAGE 等多段编号和优先级补充。版本可在独立一行注明 `input=完整40位小写提交号`，无版本时按评论 ID 和更新时间区分。明确版本的重复派单合并，修订待复核，优先补充不重复建单。未提交 ready 的 claimed 或 blocked 超过两小时重新列为待检查。已替代的三条早期派单仅按旧评论号登记。
+- 状态在用户 Application Support 下的专用 watch.sqlite。只保存工单计数和摘要、编号、版本、状态与时间。任何分页缺失、错仓、重定向或失败均保留前一份状态。失败延迟从 5 分钟递增到 2 小时，上限后仍按原定周期重试，无高频后台重试。状态中的 last_success 为上次成功时间，latest 依次记录尝试时间、结果、连续失败数及最早下次普通检查时间，均为 Unix 秒。
+- 下列命令依次提供源码测试、读取已安装状态和手动检查。暂停用 bootout，恢复用 bootstrap。不要因仓库中脚本更新就自动换入本机副本。重装需核对源文件和显式授权。部署本机服务时，用户目录中的专用副本权限为 600，启动参数为 /usr/bin/python3 -I -B、脚本绝对路径和 --immediate，RunAtLoad 为真，StartInterval 为 7200。无需 GitHub 令牌。
+
+```sh
+python3 -B -m unittest discover -s scripts -p test_radar_watch.py
+label=io.github.yeoninm.radar-inbox
+watcher="$HOME/Library/Application Support/$label/radar_watch.py"
+/usr/bin/python3 -I -B "$watcher" --status
+/usr/bin/python3 -I -B "$watcher" --immediate
+```
+
+```sh
+launchctl bootout "gui/$(id -u)/$label"
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$label.plist"
+```
+
+## L4 本地接单器试运行（隔离模拟，不用于定时读取）
 
 ```sh
 python3 -B -m unittest discover -s scripts -p test_radar_inbox.py

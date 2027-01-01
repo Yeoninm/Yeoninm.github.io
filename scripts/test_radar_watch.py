@@ -1,0 +1,90 @@
+import tempfile
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+import radar_watch as w
+
+
+def comment(n=77,task='L8-COVERAGE',text=None):
+    at='2027-01-01T00:00:00Z'
+    return dict(user=dict(login='Yeoninm',id=w.OWNER_ID),issue_url=w.API+'/issues/2',
+                author_association='OWNER',created_at=at,updated_at=at,id=n,
+                body=text or f'[Dot][{task}][queued] example')
+
+
+def cards(*rows):
+    return {i:(comment(i),list(rows) if i==2 else []) for i in (1,2,3,4)}
+
+
+class Watch(TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.con=w.open_state(Path(tmp.name))
+        self.addCleanup(self.con.close)
+        self.t=w.epoch(comment()['created_at'])
+
+    def test_long_ids_and_priority_not_commands(self):
+        rows=[comment(1,'L5-RELEASE-02'),comment(2,'L9-V1-FRESHNESS'),comment(),
+              comment(78,text='[Dot][L8-COVERAGE][priority / implementation-ready] never run me')]
+        jobs=w.queue(rows,self.t)
+        self.assertEqual([j['task'] for j in jobs],['L5-RELEASE-02','L9-V1-FRESHNESS','L8-COVERAGE'])
+        self.assertEqual(jobs[-1]['priority'],78)
+        self.assertNotIn('never run me',str(jobs))
+
+    def test_scope_and_edited(self):
+        row=comment()
+        bad=[dict(row,author_association='MEMBER'),dict(row,issue_url='other'),dict(row,user=dict(id=0,login='Yeoninm')),
+             comment(2,'L1-../'),comment(3,text='[Dot][L8][queued]invalid'),comment(4,text='[Dot][L9][fixture] data')]
+        self.assertFalse(w.queue(bad,self.t))
+        edited=dict(row,updated_at='2027-01-01T00:10:00Z')
+        self.assertEqual(w.queue([edited],self.t+601)[0]['status'],'review')
+
+    def test_recovery_and_revisions(self):
+        for state,new in [('claimed','check-progress'),('blocked','retry-review')]:
+            rows=[comment(),comment(79,text='[Local Codex][L8-COVERAGE]['+state+'] ok')]
+            self.assertEqual(w.queue(rows,self.t)[0]['status'],state)
+            self.assertEqual(w.queue(rows,self.t+7201)[0]['status'],new)
+            rows.append(comment(80,text='[Local Codex][L8-COVERAGE][ready] sent'))
+            self.assertEqual(w.queue(rows,self.t+9999)[0]['status'],'ready')
+            self.assertEqual(w.queue(rows+[comment(81)],self.t+9999)[1]['status'],'queued')
+
+    def test_versions_and_receipts(self):
+        pattern='[Dot][L9-R2][queued] example\ninput='
+        a=comment(1,text=pattern+'a'*40)
+        b=comment(2,text=pattern+'a'*40)
+        c=comment(3,text=pattern+'b'*40)
+        ready=comment(4,text='[Local Codex][L9-R2][ready] test\ninput='+'a'*40)
+        self.assertEqual(len(w.queue([a,b],self.t)),1)
+        self.assertEqual([v['status'] for v in w.queue([a,b,c,ready],self.t)],['ready','queued'])
+
+    def test_throttle_no_side_effects(self):
+        def fail():
+            self.fail('duplicate network request')
+        self.assertEqual(w.tick(self.con,self.t,lambda:cards()),'ok')
+        self.assertEqual(w.tick(self.con,self.t+12,fail),'not-due')
+        data=w.current(self.con)
+        self.assertEqual((data['models'],data['executions'],data['open']),(0,0,[]))
+
+    def test_partial_failure_preserves_state(self):
+        w.tick(self.con,self.t,lambda:cards(comment()))
+        initial=w.current(self.con)
+        def offline():
+            raise HTTPError('secret',403,'redacted',None,None)
+        self.assertEqual(w.tick(self.con,self.t+7200,offline),'http-403')
+        self.assertEqual(w.current(self.con)['open'],initial['open'])
+        self.assertEqual(w.tick(self.con,self.t+7250,offline,True),'not-due')
+        self.assertEqual(w.tick(self.con,self.t+8100,lambda:{}),'invalid')
+        self.assertEqual(w.current(self.con)['last_success'],self.t)
+        self.assertNotIn('secret',str(w.current(self.con)))
+        self.assertEqual(w.tick(self.con,self.t+14400,lambda:cards(comment())),'ok')
+        self.assertEqual(len(w.current(self.con)['open']),1)
+
+    def test_reject_inconsistent_api(self):
+        issue=dict(comment(),number=1,repository_url=w.API,state='open',comments=1)
+        with patch.object(w,'read_api',side_effect=[issue,[]]), self.assertRaises(ValueError):
+            w.collect()
+        with patch.object(w,'read_api',return_value=dict(issue,repository_url='wrong')), self.assertRaises(ValueError):
+            w.collect()
