@@ -1,0 +1,76 @@
+---
+layout: default
+title: 世代级机会监控
+---
+<link rel="stylesheet" href="{{ '/assets/css/home-links.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/tools.css' | relative_url }}">
+{% include profile-links.html %}
+{% assign d = site.data.generational_opportunity %}
+<style>
+#margin .go-section { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 18px; }
+#margin .go-assets article { padding: 12px 0; border-bottom: 1px solid var(--line); }
+#margin .go-assets article:last-child { border-bottom: 0; }
+#margin .go-head { display:flex; align-items:baseline; flex-wrap:wrap; gap: 4px 12px; }
+#margin .go-head strong { color:var(--accent); font-size:1.08rem; }
+#margin .go-assets p, #margin .go-section p { margin:5px 0 8px; }
+#margin .go-table { overflow-x:auto; max-width:100%; }
+#margin .go-table table { font-size:.85rem; white-space:nowrap; }
+#margin .go-table td, #margin .go-table th { padding:7px 9px; }
+#margin .go-sources { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.875rem; }
+#margin .go-section h2 { font-size:1.2rem; margin:0 0 10px; }
+#margin .go-table:focus { outline:2px solid var(--accent); }
+</style>
+<main id="margin" lang="zh-CN">
+  <div class="caption"><a href="{{ '/tools.html' | relative_url }}">工具集</a>　·　双周更新 / 新信号跟踪</div>
+  <h1>世代级机会监控</h1>
+  {% if d %}
+  <p class="caption">{{ d.updated | escape }} 更新 · {{ d.version | escape }}</p>
+  <h2>{{ d.priority.name | escape }}</h2>
+  <strong>{{ d.priority.status | escape }}</strong>
+  <p>{{ d.priority.reason | escape }}</p>
+  <small>价格观察日 {{ d.priority.date | escape }} · {{ d.priority.next | escape }}</small>
+  <p class="go-sources">{% for source in d.priority.sources %}<a href="{{ source.url | escape }}">{{ source.name | escape }}</a>{% endfor %}</p>
+  <section class="go-section">
+    <h2>整体市场</h2>
+    <p><strong>{{ d.market.stage | escape }}</strong> · {{ d.market.conclusion | escape }}</p>
+    <p>估值与出清 {{ d.market.a }}/{{ d.market.aMeasured }}　·　企稳与基本面 {{ d.market.b }}/{{ d.market.bMeasured }}</p>
+    <small>评分收盘日 {{ d.market_date | escape }} · B 严格口径 {{ d.market.strictB }}/{{ d.market.strictBMeasured }}</small>
+  </section>
+  <section class="go-section go-assets">
+    <h2>独立资产机会</h2>
+    {% for a in d.assets %}
+    {% if a.state != '待更新' %}
+    <article>
+      <div class="go-head"><strong>{{ a.name | escape }}</strong><span>{{ a.drawdown | escape }}</span><span>{{ a.state | escape }}</span></div>
+      <small>{{ a.date | escape }} · 首次信号 {{ a.first | escape }}</small>
+      <p>{{ a.reason | escape }}</p>
+    </article>
+    {% endif %}
+    {% endfor %}
+    <details><summary>其他跟踪标的</summary>
+    {% for a in d.assets %}{% if a.state == '待更新' %}<article><strong>{{ a.name | escape }}</strong> · {{ a.state | escape }}<small> {{ a.date | escape }} 档案</small></article>{% endif %}{% endfor %}
+    </details>
+  </section>
+  <section class="go-section">
+    <h2>历史回测</h2>
+    <p>{{ d.backtest.summary | escape }}</p>
+    <small>{{ d.backtest.date | escape }} · {{ d.backtest.note | escape }}</small>
+    <details><summary>历史信号与后续收益 · {{ d.backtest.waves.size }} 轮</summary>
+      <div class="go-table" tabindex="0" role="region" aria-label="历史机会回放，可横向滚动"><table><thead><tr><th>资产</th><th>P1</th><th>P2</th><th>D1</th><th>D2</th><th>P3</th><th>P4</th><th>P1 12月</th><th>P2 12月</th><th>分批 12月 / MAE</th></tr></thead><tbody>
+      {% for w in d.backtest.waves %}<tr><td>{{ w.asset }}</td><td>{{ w.p1 }}</td><td>{{ w.p2 }}</td><td>{{ w.d1 }}</td><td>{{ w.d2 }}</td><td>{{ w.p3 }}</td><td>{{ w.p4 }}</td><td>{{ w.p1_12m }}</td><td>{{ w.p2_12m }}</td><td>{{ w.staged }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </details>
+    <details><summary>不同规则对照</summary><div class="go-table" tabindex="0" role="region" aria-label="不同策略对照，可横向滚动"><table><thead><tr><th>规则</th><th>成熟样本</th><th>12月均收益</th><th>上涨数</th><th>平均 MAE</th><th>36月均收益</th></tr></thead><tbody>
+      {% for s in d.backtest.strategies %}<tr><td>{{ s.strategy }}</td><td>{{ s.n }}</td><td>{{ s.return12 }}</td><td>{{ s.positive }}</td><td>{{ s.mae }}</td><td>{{ s.return36 }}</td></tr>{% endfor %}
+      </tbody></table></div></details>
+  </section>
+  <section class="go-section"><h2>双周评分记录</h2><div class="go-table" tabindex="0" role="region" aria-label="双周评分记录"><table><thead><tr><th>观察日</th><th>收盘日</th><th>A</th><th>B</th><th>NDX 回撤</th><th>阶段</th></tr></thead><tbody>
+    {% for h in d.history %}<tr><td>{{ h.date }}</td><td>{{ h.close }}</td><td>{{ h.a }}</td><td>{{ h.b }}</td><td>{{ h.dd }}</td><td>{{ h.stage }}</td></tr>{% endfor %}
+  </tbody></table></div></section>
+  <details class="go-section"><summary>信号口径与数据来源</summary>
+    <p>P0-D / P0-R：早期回撤 / 修复；P0-V：估值初筛。P1 / P2：深度回撤 / 价格修复；D1 / D2：相对冻结高点的更深回撤。P3 / P4：趋势辅助。BUY-R-P：初步估值及基本面候选；BUY-R：估值和基本面确认。</p>
+    <p>历史价格回放采用 FRED 日值；区分历史触发和新信号。</p>
+    <div class="go-sources">{% for s in d.sources %}<a href="{{ s.url | escape }}">{{ s.name | escape }}</a>{% endfor %}</div>
+  </details>
+  {% else %}<p>等待首份数据。</p>{% endif %}
+</main>
