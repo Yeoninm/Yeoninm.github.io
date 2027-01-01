@@ -114,3 +114,5 @@ layout: default
 ### [路歌 - 北岛](road-song-bei-dao.md)
 
 </details>
+
+<p style="margin-top:2em; font-size:0.8em"><a href="https://limin-private-books.limin-eth.chatgpt.site" rel="noopener noreferrer">书架</a></p>
