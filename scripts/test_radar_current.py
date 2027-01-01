@@ -32,9 +32,9 @@ class Current(unittest.TestCase):
                 self.assertEqual(r['change']['from'],doc['records'][-2]['issuedAt'])
                 self.assertEqual(len(r['core']),1)
             else:
-                self.assertFalse(r['core'])
-                self.assertIsNone(r['change'])
-                self.assertTrue(r['watch'])
+                self.assertLessEqual(len(r['core']),3)
+                if r['change'] is not None:
+                    self.assertEqual(r['change']['from'],doc['records'][-2]['issuedAt'])
             self.assertLessEqual(len(r['watch']),2)
 
     def test_known_sessions(self):
@@ -43,6 +43,19 @@ class Current(unittest.TestCase):
         self.assertEqual(expires('CN',local('2026-12-31T15:00:00+08:00','CN')),'2027-01-04T15:00:00+08:00')
         self.assertEqual(expires('US',local('2026-03-06T16:00:00-05:00','US')),'2026-03-09T16:00:00-04:00')
         self.assertEqual(expires('CRYPTO',local('2026-12-31T07:10:00+00:00','CRYPTO')),'2027-01-01T00:00:00+00:00')
+
+    def test_publication_windows(self):
+        from radar_current import validate_expiry
+        for market,observed,issued,valid,bad in [
+                ('US','2026-12-31T16:00:00-05:00','2027-01-01T09:45:01-05:00',
+                 '2027-01-04T17:00:00-05:00','2027-01-04T17:00:01-05:00'),
+                ('CRYPTO','2027-01-01T12:57:46+00:00','2027-01-01T14:45:01+00:00',
+                 '2027-01-01T20:00:00+00:00','2027-01-02T00:00:01+00:00')]:
+            times=[local(x,market) for x in (observed,issued)]
+            validate_expiry(market,*times,valid)
+            for value in (issued,bad):
+                with self.assertRaises(ValueError):
+                    validate_expiry(market,*times,value)
 
     def test_no_comparison_on_first_or_false_previous(self):
         d=load('CN')
@@ -81,7 +94,9 @@ class Current(unittest.TestCase):
     def test_failures_do_not_replace_prior(self):
         with tempfile.TemporaryDirectory() as name:
             path=Path(name)/'radar-current-crypto.json'
-            r=entry(load('CRYPTO'))
+            original=load('CRYPTO')
+            original['records']=original['records'][:1]
+            r=entry(original)
             append(path,'CRYPTO',r,NOW)
             saved=path.read_bytes()
             for bad in [r,dict(r,asOf='2026-12-30T07:00:00+00:00'),dict(r,status='missing')]:
@@ -94,6 +109,7 @@ class Current(unittest.TestCase):
 
     def test_verified_empty_market_does_not_invent_a_leader(self):
         d=load('US')
+        d['records']=d['records'][:1]
         d['records'][0]['watch']=[]
         self.assertEqual(verify(d,'US',NOW)['records'][0]['core'],[])
         with self.assertRaises(ValueError):

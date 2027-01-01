@@ -12,7 +12,7 @@ from radar_core import sessions
 import radar_wafer
 from radar_observations import us_close
 
-RULE = 'G5-v1/G4-v0.2'
+RULE = 'G5-v1/G4-v0.2/panel-2'
 H = {'CN':8, 'US':6, 'CRYPTO':15}
 COVERAGE = {'CN':'401 boards, not issuer coverage', 'US':'11 sectors, not every industry',
             'CRYPTO':'53 classified assets, not the full venue'}
@@ -68,7 +68,7 @@ def metrics(bars,returns,bench,members,leaders,age):
         z['b'+str(h)]=sum(x>bench[h] for x in values)/len(values)
     if age>=21 and len(bars)>=21 and members:
         window=bars[-21:]
-        if all(b['total'] and members<=b['volume'].keys() for b in window):
+        if all(b['total'] and b['roster']==bars[-1]['roster'] and members<=b['volume'].keys() for b in window):
             values=[sum(b['volume'][m] for m in sorted(members)) for b in window]
             shares=[v/b['total'] for v,b in zip(values,window)]
             base=median(shares[:-1])
@@ -226,7 +226,7 @@ class Engine:
         changed={}
         aliases=dict(self.aliases)
         for group in frame['updates']:
-            timed(group,at)
+            timed(group,stamp(frame['available_at']))
             check(stamp(group['source_time'])<=end and group['evidence'] and group['version'],'evidence')
             key=ident(group['id'])
             check(isinstance(group['name'],str) and group['name'] and isinstance(group['aliases'],list)
@@ -237,7 +237,7 @@ class Engine:
             for name in [key,group['name'],*group['aliases']]:
                 check(isinstance(name,str) and name and aliases.setdefault(name,key)==key,'conflicting alias')
             if key==radar_wafer.ID:
-                radar_wafer.validate(group,self.market,at)
+                radar_wafer.validate(group,self.market,stamp(frame['available_at']))
             else:
                 check(not group.get('watch_only') and 'fundamentals' not in group,'unknown evidence contract')
             prior=self.catalog.get(key)
@@ -255,14 +255,20 @@ class Engine:
         day=frame['session']
         prices,vol=frame['prices'],frame['turnover']
         # Missing turnover for even one pool member invalidates total volume and V.
-        self.bars.append(dict(price=dict(prices),volume=dict(vol),pool_size=frame['pool_size'],total=sum(vol.values()) if len(vol)==frame['pool_size'] else None))
+        roster=fingerprint(sorted(prices))
+        self.bars.append(dict(price=dict(prices),volume=dict(vol),pool_size=frame['pool_size'],roster=roster,
+                              total=sum(vol.values()) if len(vol)==frame['pool_size'] else None))
         bars=list(self.bars)
-        bench,returns={},{}
+        bench,returns,coverage={},{},{}
         for h in HORIZONS:
             history=bars[-h-1:]
             known=set(prices).intersection(*(b['price'] for b in history)) if len(history)>h else set()
             returns[h]={k:100*(prices[k]/history[0]['price'][k]-1) for k in known}
-            bench[h]=median(returns[h].values()) if known and all(len(b['price'])==b['pool_size'] for b in history) else None
+            reason=('warmup' if len(history)<=h else
+                    'incomplete' if any(len(b['price'])!=b['pool_size'] for b in history) else
+                    'roster-change' if any(b['roster']!=roster for b in history) else None)
+            coverage[str(h)]=dict(eligible=len(known),expected=frame['pool_size'],status=reason or 'full')
+            bench[h]=median(returns[h].values()) if known and not reason else None
         z={k:metrics(bars,returns,bench,g['members'],None,self.seq-g['since']+1)
            for k,g in self.catalog.items()}
         ranks={h:rank({k:v['x'+str(h)] for k,v in z.items() if v['n']>=5 and
@@ -318,6 +324,7 @@ class Engine:
                          else 'tracking' if w.active else 'early_alert' if 'early_alert' in f else
                          'watch' if wave else 'inactive'),
                      missing=frame.get('missing') or ('incomplete-pool' if len(prices)<frame['pool_size'] else
+                             'roster-change' if coverage['5']['status']=='roster-change' else
                              'insufficient-history' if m['x5'] is None else
                              'missing-turnover' if m['V'] is None else None),seat=None)
             if group.get('watch_only'):
@@ -334,6 +341,7 @@ class Engine:
         self.last,self.last_time=day,at
         self.seq+=1
         return dict(schema='radar.life/1',market=self.market,clock=self.clock,session=day,scope=self.scope,
+                    pool_version=roster,benchmark_coverage=coverage,
                     coverage=COVERAGE[self.market],available=len(prices),pool_size=frame['pool_size'],
                     rule=RULE,data_version=frame['data_version'],input_hash=fingerprint(frame),
                     source_time=frame['source_time'],available_at=frame['available_at'],decided_at=frame['decided_at'],

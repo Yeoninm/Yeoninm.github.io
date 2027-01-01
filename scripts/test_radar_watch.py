@@ -34,6 +34,13 @@ class Watch(TestCase):
         self.assertEqual(jobs[-1]['priority'],78)
         self.assertNotIn('never run me',str(jobs))
 
+    def test_product_review_stays_open(self):
+        rows=[comment(1,text='[Dot][L9-PRODUCT-01][P0 / implementation-ready] gate'),
+              comment(2,'RADAR-ACCEPT-01'),comment(3,'RADAR-OTHER-01'),
+              comment(4,text='[Local Codex][L9-PRODUCT-01][engineering-ready] pending audit')]
+        self.assertEqual([(r['task'],r['status']) for r in w.queue(rows,self.t)],
+                         [('L9-PRODUCT-01','engineering-ready'),('RADAR-ACCEPT-01','queued')])
+
     def test_scope_and_edited(self):
         row=comment()
         bad=[dict(row,author_association='MEMBER'),dict(row,issue_url='other'),dict(row,user=dict(id=0,login='Yeoninm')),

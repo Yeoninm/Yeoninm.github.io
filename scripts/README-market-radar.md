@@ -270,7 +270,7 @@ done
 python3 -B scripts/radar_preview.py --out "$LAB/life"
 ```
 
-- 逐市场核对两种模式打印的完整事件摘要。preview.html 在本机直接打开，禁用网络资源，所有日期均为回放。冻结测试使用 401 个板块、49 个行业组合、11 种资产，按固定顺序合成组，模拟收盘后 1 秒可见、2 秒判定。前两组缺逐日成交额。用途限于排错。现有观察源的 401 个板块、11 个行业、53 个分类资产与此不同，也不能代表全市场和当时成分。
+- 逐市场核对两种模式打印的完整事件摘要。internal-regression.html 只用于工程日志检查，默认折叠测试输入，无产品展示资格，不得复制到发布目录或提供给用户作为预览。冻结测试使用 401 个板块、49 个行业组合、11 种资产，按固定顺序合成组，模拟收盘后 1 秒可见、2 秒判定。前两组缺逐日成交额。用途限于排错。现有观察源的 401 个板块、11 个行业、53 个分类资产与此不同，也不能代表全市场和当时成分。
 - 自备独立时点流可将 --fixture 替换为 --frames "$LAB/frames.jsonl" --scope "版本化样本名称"。每行一个交易日，按市场和收盘时钟分库存放。市场为 CN、US、CRYPTO，clock 分别为 close、close、utc-day。session 为交易所本地日或 UTC 日，source_time 等于该期收盘，available_at 为最后一项数据到达，decided_at 为判定。都需含时区，按上述顺序单调，延迟满一天即拒绝。delivered_at 只能空，真实送达需另有通知凭证。交易日历未知时停止。
 - data_version、pool_size、prices、turnover、updates 必填。价格和成交额按稳定主体 ID 映射，提供方需先锁定可见口径与交易状态。多源合并提供逐主体 quote_clocks，每项含 source_time 与 available_at。只有全表共用一个收盘时点的批次才可省略。缺成交额用空对象，缺全期行情必须显式附 missing 原因并留空两表。blocked 列出当期封板、停牌等无法模拟成交的主体。报价覆盖不完整时停算同窗基准，不能用剩余样本代替全池。
 - updates 为当时已知的产业新增或版本更新，含 id、name、aliases、version、members、evidence、source_time、available_at 和可选 catalyst（support 或 denied）。同一主体不能用多个证券代码凑数。复用同一 ID 的别名与冷却。成分变动重新预热，确认时锁定退出成分和前 20 期成交额中位数最高的三家。原始逐主体价格与成交额保留在日志 raw，event 存指纹和派生值。重读旧记录校验一致，修订冲突整批回滚。重复导入同一批次幂等。原始来源的真实性和当时成员仍需独立取证。
@@ -308,3 +308,30 @@ V1 的候选证据增加独立采集的 stock_ids.day、5day、month 和各板�
 盘中设计暂不运行。按[上交所交易规则](https://www.sse.com.cn/lawandrules/sselawsrules2025/stocks/exchange/c/c_20260424_10816482.shtml)扣除午休，按[纽约交易所日历](https://www.nyse.com/markets/hours-calendars)处理时区、休市和提前收市。盘前和正常时段分流。每 60 个开市分钟单独取证，以同进度累计成交额对比前 20 个相同窗口，逐主体按同分钟价格比较。币以固定 UTC 整点和已完成 UTC 日分流，滚动窗只观察。按市场、时段、窗口、版本和产业去重，重叠不得连续确认。现有公开收盘、持仓与现货接口缺少连续盘中到达档案。未验证源权限、节流和可得延迟前不接生产。失败保留最后有效证据，缺口不投票。没有 30–60 分钟实测承诺。
 
 L4 本机仅两小时只读检查。test_radar_offline_plan.py 是离线状态模拟，无执行入口。将来如获单独授权，最小权限方案是本地预审任务 ID、评论 ID、不可变提交和输入摘要白名单。独占锁与持久唯一键同时限制并发，先预留预算和次数再启动单个无网络、无写仓权限的固定测试。版本冲突、预算不足、异常或超时立即停止。人核实提交、测试和 GitHub 真实回执 ID 后才结束，评论内容不得作为命令。未改变已安装的检查器，未调用模型或增加权限。
+
+### RADAR-ACCEPT-01 与 L9-PRODUCT-01
+
+[五项结果与四项交付门槛](https://github.com/Yeoninm/Yeoninm.github.io/issues/1)同时适用。A1 同预算早发现且命中不下降，A2 降低退出回吐并核算错失和成本，A3 独立复核历史，A4 五秒能读懂真实主线及撤退判断，A5 至少三次真实无人值守从发现到通知。前两项优先。每次按条款向 #2 说明 pass、fail 或 blocked，标明真实版本和下一位。工程测试只报 engineering-ready。#5 负责独立抽样，Dot 在 #3 作最终裁定，生产发布另需用户批准。
+
+保持原 market-radar.html 入口。首屏显示最新人工记录，按来源展示阶段、首次记录、爆发、持续期和复核窗口。未单独确认撤退时不推断卖点，复核窗口不当寿命预测。价格、来源与判断时间可展开。实站和开发分支 current 可能不同，验收时必须以同一已记录的主分支 SHA 取三份只读数据副本，并核对线上字节。不得覆盖 Dot 的文件。实际网址截图与本地候选渲染分别标注。
+
+#### 可执行发布检查
+
+Python 3.9+ 及 Node.js 18+。在受信任工程检出中执行，DATA 目录须有三份 radar-current-*.json，SITE 为准备部署的完整 Jekyll 构建目录。检查脚本不会发布，只读数据或构建失败时非零退出。未指定 --site 只能说明数据通过。以下步骤中任一失败必须停在上传之前。
+
+```sh
+set -e
+python3 -B -m unittest discover -s scripts -p 'test_radar_product.py'
+python3 -B scripts/radar_product.py --data "$DATA"
+python3 -B scripts/radar_product.py --data "$DATA" --site "$SITE"
+```
+
+- Python 验证最新数据及前序记录，Node 直接加载与浏览器相同的 check。正式来源类型只接受 verified 的 manual/1，archive/1 仅限无主题的首个锚点。来源主机白名单见 radar_current.py 和 radar-current.js，GitHub 限本仓库提交和工作单记录。新增证据域需同时验证两处。仅凭主机和字段校验不能证明业务事实，由独立审计逐项查证。拒绝错标为人工的合成主题、测试 ID、伪装域、模拟时钟或额外字段，缓存也须通过同一渲染校验。有效期须晚于实际判定，允许滚动观察提前结束，美股沿用已核收盘数据最长一小时发布宽限。
+- 验证最终站点中三个 JSON 的字节和四个浏览器脚本。扫描全部输出，包含未链接页面，拒绝脚本源目录、测试文件、内部日志、模拟回放及本地数据库。工程测试包含被污染的 CLI 非零退出、真实输入成功及隐藏文件误入反例。禁止把整个开发工作区直接作为站点。
+- 现状见 [Pages 构建记录](https://github.com/Yeoninm/Yeoninm.github.io/actions/runs/53159553924)。main 使用 GitHub 动态 Pages 流程，现有 scripts/test_market_radar.py 被静态提供。普通检查不会自动拦截直接发布。以下为待批准方案，尚未改权限或生产流程。先从 Jekyll 产物排除 scripts 及所有内部资源。若使用[自定义发布工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)，无发布权的检查任务须冻结提交和产物、核对三份真实数据及实际构建目录。仅检查成功才能上传同一份产物，部署任务按同一提交和摘要发布。旧直发通道须停用。保留分支发布时需配合[必需检查和受保护分支](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)，核实不能旁路，另行兼容 Dot 的日常更新。未验证污染提交被实际阻断前 A4 保持未通过。
+
+#### 审计与研究边界
+
+- 使用 python3 -B scripts/radar_audit.py --inputs "$LAB/inputs" 从冻结 tdx.csv 原池重建并比对全部 635 段。商业航天 880548 在 401 个原始板块内。213 个有事件的代码不能表示完整分类。相同日期必须同时满足代码一致和 basis=r5 才能记作规则覆盖。
+- panel-2 版在日志冻结本期主体集合摘要，逐窗记录 eligible、expected 和 status。同数量换员、缺资料或预热不足均不输出未标记的交集基准。成交额比较同样要求同组身份。批次可用时间覆盖全部成员和基本面披露到达时点，早于判定。换版本须新建私有日志目录。旧观察终止与再发现规则待 #4 冻结，未据此评判历史提前量。
+- 两小时检查器的分支版可识别 RADAR-ACCEPT-01 与 P0 派单，engineering-ready 保持开放。只读轮询不计作 A5 真实信号到达。未自动安装或授权执行。

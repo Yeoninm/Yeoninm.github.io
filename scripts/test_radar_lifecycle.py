@@ -244,3 +244,31 @@ class Lifecycle(TestCase):
         result=evaluate(seq)
         self.assertEqual((result['unknown'],result['unknown_anchors'],result['false']),(1,1,0))
         self.assertEqual(result['missed'],[])
+
+    def test_same_count_different_identity(self):
+        stream=list(frames(23))
+        engine=Engine('CRYPTO','replay','fixture')
+        first=engine.step(stream[0])
+        for table in ('prices','turnover'):
+            stream[1][table]['new_asset']=stream[1][table].pop('s14')
+        next_day=engine.step(stream[1])
+        self.assertNotEqual(first['pool_version'],next_day['pool_version'])
+        self.assertIsNone(next_day['benchmark']['1'])
+        self.assertEqual(next_day['benchmark_coverage']['1'],
+                         dict(eligible=14,expected=15,status='roster-change'))
+        for frame in stream[2:21]:
+            d=engine.step(frame)
+        self.assertIsNone(d['benchmark']['20'])
+        self.assertEqual(d['benchmark_coverage']['20']['eligible'],14)
+        self.assertIsNone(d['records'][0]['features']['V'])
+        engine.step(stream[21])
+        self.assertIsNotNone(engine.step(stream[22])['benchmark']['20'])
+
+    def test_batch_clock_covers_all_evidence(self):
+        frame=next(frames())
+        later=cutoff('CRYPTO',frame['session'])+timedelta(seconds=15)
+        frame['updates'][0]['available_at']=later.isoformat()
+        e=Engine('CRYPTO','shadow','fixture')
+        with self.assertRaisesRegex(ValueError,'future source'):
+            e.step(frame)
+        e.step(dict(frame,available_at=later.isoformat()))

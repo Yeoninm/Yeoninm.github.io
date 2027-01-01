@@ -1,4 +1,4 @@
-"""Create a self-contained, local-only replay from complete private journals."""
+"""Internal journal inspection only. Never produce a public radar page."""
 import argparse
 import json
 import os
@@ -16,7 +16,7 @@ PAGE="""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <meta name="referrer" content="no-referrer">
-<title>市场主线雷达 · 本地回放</title>
+<title>内部回归测试 · 事件日志</title>
 <style>
 body{margin:36px auto;padding:0 20px;max-width:820px;font:16px/1.65 -apple-system,BlinkMacSystemFont,sans-serif;color:#24292e;overflow-wrap:anywhere}
 h2{font-size:26px;margin:0 0 12px}h4{margin:10px 0}
@@ -30,7 +30,9 @@ a{color:#0366d6;text-decoration:none}a:hover{text-decoration:underline}
 @media(max-width:540px){body{margin:18px auto;padding:0 15px}#radar .facts li{font-size:14px}}
 </style>
 <main id="radar">
-<h2>市场主线雷达</h2>
+<h2>内部回归测试</h2>
+<p>本页核对程序行为，含合成分组与模拟时钟。没有真实市场判断。</p>
+<a href="https://yeoninm.github.io/market-radar.html">前往市场主线雷达</a>
 <nav aria-label="切换市场"><button data-market="CN">A 股</button>
 <button data-market="US">美股</button><button data-market="CRYPTO">Crypto</button></nav>
 <div id="screen" aria-live="polite"></div>
@@ -91,7 +93,7 @@ def build(folder,prices=None,wafer=None):
         tmp.write(PAGE.replace('<style>','<style>'+css,1))
         tmp.write('<script id="archive" type="application/json">'+body+'</script>')
         tmp.write('<script>'+script+'</script></html>')
-    Path(tmp.name).replace(base/'preview.html')
+    Path(tmp.name).replace(base/'internal-regression.html')
 
 
 if __name__=='__main__':

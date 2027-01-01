@@ -15,9 +15,9 @@ API = 'https://api.github.com/repos/Yeoninm/Yeoninm.github.io'
 OWNER_ID = 24312895
 INTERVAL = 2 * 60 * 60
 HOME = Path.home()/'Library'/'Application Support'/'io.github.yeoninm.radar-inbox'
-TASK = r'L[1-9][0-9]{0,5}(?:-[A-Z0-9]{1,20}){0,6}'
-DISPATCH = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[((?:urgent / |authorized / )?queued|priority / implementation-ready)\](?=\s|$)')
-RECEIPT = re.compile(r'^\[Local Codex\]\[('+TASK+r')\]\[(claimed|ready|blocked|reviewed)\](?=\s|$)',re.M)
+TASK = r'(?:L[1-9][0-9]{0,5}(?:-[A-Z0-9]{1,20}){0,6}|RADAR-ACCEPT-01)'
+DISPATCH = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[((?:urgent / |authorized / )?queued|(?:priority|P0) / implementation-ready)\](?=\s|$)')
+RECEIPT = re.compile(r'^\[Local Codex\]\[('+TASK+r')\]\[(claimed|engineering-ready|ready|blocked|reviewed)\](?=\s|$)',re.M)
 VERSION = re.compile(r'^input=([a-f0-9]{40})$',re.M)
 # Explicit one-time ledger for superseded pre-L8 work. Never skip a new dispatch by ID alone.
 REPLACED = {8241650641: 'L5', 8244328793: 'L6-R1', 8247065603: 'L7'}

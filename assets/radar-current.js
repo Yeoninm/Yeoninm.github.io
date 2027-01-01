@@ -3,8 +3,24 @@
   'use strict';
   const clocks={CN:['Asia/Shanghai','北京时间'],US:['America/New_York','纽约时间'],CRYPTO:['UTC','UTC']};
   const stages=new Set(['启动','增强','延续','高位延续','分化','接力','退潮','结束']);
-  const words=x=>typeof x==='string'&&x.trim().length>0&&x.length<=180;
-  const url=u=>typeof u==='string'&&/^https:\/\/[^/\s]+\//.test(u);
+  const hosts=new Set(`github.com finance.eastmoney.com www.cls.cn www.stcn.com www.yicai.com
+web.ifzq.gtimg.cn qt.gtimg.cn disc.static.szse.cn static.cninfo.com.cn www.cninfo.com.cn
+star.sse.com.cn www.sse.com.cn www.szse.cn www.csindex.com.cn www.ssga.com
+www.whitehouse.gov www.sec.gov www.nyse.com www.nasdaq.com stockanalysis.com www.reuters.com
+data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.io forum.zcashcommunity.com`.split(/\s+/));
+  const internal=/合成分组|测试分组|模拟时钟|模拟分组|随机价格|虚构主题|内部回归|测试数据|测试主题|测试主线|模拟行情|(?:^|[^a-z])(?:fixture|synthetic|simulation|simulated|mock|test|demo|dummy|debug|fake|sandbox|example|replay|shadow|asset\d+)(?![a-z])|[\x00-\x1f\u200b-\u200f\u202a-\u202e\ufeff]/i;
+  const clean=x=>typeof x==='string'&&!internal.test(x.normalize('NFKC'));
+  const words=x=>clean(x)&&x.trim()===x&&x.length>0&&x.length<=180;
+  const shape=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
+    Object.keys(obj).sort().join(' ')===keys.split(' ').sort().join(' ');
+  function url(value) {
+    try {
+      if(typeof value!=='string'||/[\\\s]/.test(value)||!clean(decodeURIComponent(value)))return false;
+      const u=new URL(value);
+      if(!hosts.has(u.hostname)||!value.startsWith('https://'+u.hostname+'/')||u.pathname.length<2)return false;
+      return u.hostname!=='github.com'||/^https:\/\/github\.com\/Yeoninm\/Yeoninm\.github\.io\/(?:commit\/[a-f0-9]{40}|issues\/[1-5]#issuecomment-\d+)$/.test(value);
+    } catch {return false}
+  }
   const link=(u,title)=>'<a href="'+esc(u)+'">'+esc(title)+'</a>';
   const clock=(value,market)=>{
     if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(value))return false;
@@ -20,63 +36,80 @@
   const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d).toISOString().startsWith(d);
   function validCore(s,r,key) {
     const reps=s.representatives,v=s.review;
-    return stages.has(s.stage)&&clock(s.first,key)&&Date.parse(s.first)<=Date.parse(r.issuedAt)&&url(s.record)&&
+    return shape(s,'id name why link stage burst first days lag record alertedAt review representatives')&&
+      stages.has(s.stage)&&clock(s.first,key)&&Date.parse(s.first)<=Date.parse(r.asOf)&&url(s.record)&&
       validDay(s.burst)&&s.burst<=r.asOf.slice(0,10)&&Number.isSafeInteger(s.days)&&s.days>0&&
       Number.isSafeInteger(s.lag)&&s.lag<s.days&&s.alertedAt===null&&
       Array.isArray(reps)&&[2,3].includes(reps.length)&&new Set(reps.map(x=>x.name)).size===reps.length&&
-      reps.every(x=>words(x.name)&&url(x.link)&&['资金龙头','产业核心'].includes(x.role))&&
+      reps.every(x=>shape(x,'name link role')&&words(x.name)&&url(x.link)&&['资金龙头','产业核心'].includes(x.role))&&
       new Set(reps.map(x=>x.role)).size===2&&
-      (v===null||(clock(v.at,key)&&Date.parse(v.at)<=Date.parse(r.issuedAt)&&words(v.method)&&words(v.outlook)&&
-        v.window.length===5&&v.window.every((d,i)=>validDay(d)&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
+      (v===null||(shape(v,'at method outlook window source result')&&clock(v.at,key)&&Date.parse(v.at)<=Date.parse(r.issuedAt)&&words(v.method)&&words(v.outlook)&&
+        Array.isArray(v.window)&&v.window.length===5&&v.window.every((d,i)=>validDay(d)&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
   }
 
   function check(doc,key) {
-    if(doc.schema!=='radar.current/1'||doc.market!==key||doc.zone!==clocks[key][0]||
+    if(!shape(doc,'schema market zone records')||!Object.hasOwn(clocks,key)||doc.schema!=='radar.current/1'||doc.market!==key||doc.zone!==clocks[key][0]||
        !Array.isArray(doc.records)||!doc.records.length)throw Error('wrong market');
     let prev=null;
+    const seen=new Map();
     for(const r of doc.records){
-      if(r.status!=='verified'||![r.asOf,r.issuedAt,r.validUntil].every(x=>clock(x,key))||
+      if(!shape(r,'asOf issuedAt validUntil method status context source change core watch')||r.status!=='verified'||![r.asOf,r.issuedAt,r.validUntil].every(x=>clock(x,key))||
          Date.parse(r.asOf)>Date.parse(r.issuedAt)||Date.parse(r.issuedAt)>Date.now()||
-         Date.parse(r.validUntil)<=Date.parse(r.asOf)||!words(r.context)||!url(r.source)||
+         Date.parse(r.validUntil)<=Date.parse(r.issuedAt)||!words(r.context)||!url(r.source)||
          !Array.isArray(r.core)||!Array.isArray(r.watch)||r.core.length>3||r.watch.length>2||
          (prev&&(Date.parse(r.issuedAt)<=Date.parse(prev.issuedAt)||Date.parse(r.asOf)<=Date.parse(prev.asOf))))
         throw Error('bad or out-of-order observation');
-      if(r.method==='archive/1'&&!prev&&!r.core.length&&!r.watch.length&&r.change===null){prev=r;continue}
+      if(r.method==='archive/1'&&!prev&&!r.core.length&&!r.watch.length&&r.change===null&&r.source.startsWith('https://github.com/Yeoninm/Yeoninm.github.io/commit/')){prev=r;continue}
       const all=[...r.core,...r.watch],delta=r.change;
       if(r.method!=='manual/1'||new Set(all.map(x=>x.id)).size!==all.length||
          new Set(all.map(x=>x.name)).size!==all.length||
-         all.some(x=>!/^[a-z0-9-]{1,48}$/.test(x.id)||!words(x.name)||!words(x.why)||!url(x.link))||
+         all.some(x=>!words(x.id)||x.id.length>48||!x.id.startsWith(key.toLowerCase()+'-')||
+           !/^[a-z]+-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(x.id)||!words(x.name)||!words(x.why)||!url(x.link))||
+         r.watch.some(x=>!shape(x,'id name why link'))||
          r.core.some(s=>!validCore(s,r,key))||
-         (delta!==null&&(!prev||delta.from!==prev.issuedAt||!stages.has(delta.type)||!words(delta.fact)||!url(delta.link))))
+         (delta!==null&&(!shape(delta,'from type fact link')||!prev||delta.from!==prev.issuedAt||!stages.has(delta.type)||!words(delta.fact)||!url(delta.link))))
         throw Error('invalid evidence');
+      for(const s of r.core) {
+        const wave=s.id+'/'+s.burst;
+        if(seen.has(wave)&&seen.get(wave)!==s.first)throw Error('first record changed');
+        seen.set(wave,s.first);
+      }
       prev=r;
     }
     if(prev.method!=='manual/1')throw Error('no current record');
     return {row:prev,previous:doc.records.at(-2)};
   }
 
+  // Node runs the same validation as the public renderer, without a DOM or a network request.
+  if(typeof document==='undefined'&&typeof module!=='undefined'){module.exports={check};return}
+
   function leader(s,r,key,changeLine='') {
     const unit=key==='CRYPTO'?' 个 UTC 日':' 个交易日',v=s.review;
     const lag=s.lag===0?'同日':(s.lag>0?'晚 ':'早 ')+Math.abs(s.lag)+unit;
     const roles=['产业核心','资金龙头'].map(role=>'<span>'+role+'　'+
       s.representatives.filter(x=>x.role===role).map(x=>link(x.link,x.name)).join('、')+'</span>').join('');
+    const exit=({结束:'本轮已结束',退潮:'已进入退潮阶段',分化:'已出现分化，撤退尚未确认'})[s.stage]||'本次记录未确认撤退';
+    const windowText=v?date(v.window[0])+' – '+date(v.window.at(-1)):'待核实';
     return `<article class="judgment" data-story="${s.id}">
       <h3>${esc(s.name)} <span class="phase">${esc(s.stage)}</span></h3>
-      ${changeLine}
+      <p class="difference">${esc(r.core[0]===s&&r.change?r.change.fact:s.why)}</p>
       <dl class="life">
-        <div><dt>雷达首次记录</dt><dd>${date(s.first)} <small>${lag}</small></dd></div>
-        <div><dt>本轮已核实爆发</dt><dd>${date(s.burst)}</dd></div>
+        <div><dt>首次记录</dt><dd>${date(s.first)} <small>${lag}</small></dd></div>
+        <div><dt>本轮爆发</dt><dd>${date(s.burst)}</dd></div>
         <div><dt>已持续${Date.parse(r.asOf)<Date.parse(r.validUntil)&&r.asOf.slice(0,10)===r.validUntil.slice(0,10)?'（含盘中）':''}</dt>
           <dd>第 ${s.days}${unit}</dd></div>
-        <div><dt>预计剩余${v?'（主观）':''}</dt><dd>${v?esc(v.outlook):'待核实'}</dd></div>
+        <div><dt>复核窗口</dt><dd>${windowText}</dd></div>
       </dl>
-      <p class="why">${esc(s.why)} ${link(s.link,'依据')}</p>
+      <p class="exit"><b>撤退判断</b>　${exit}</p>
       <p class="roles">${roles}</p>
-      <div class="current-curve"></div>
-      <details class="method"><summary>判断依据与时间</summary>
+      <details class="method proof"><summary>查看依据与时间${key==='CN'?'、价格走势':''}</summary>
+        ${changeLine}
+        <p class="why">${esc(s.why)} ${link(s.link,'依据')}</p>
+        <div class="current-curve"></div>
         <p>${link(s.record,time(s.first)+' 首次人工记录')}，与本轮爆发相比${lag}。首次候选、回放发现待核，未核实实际送达。</p>
         <p>${link(r.source,r.context)}</p>
-        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。前 3–5 个交易日仅供复核，${date(v.window[2])} 至 ${date(v.window[4])} 复查，尚无模型估算的剩余天数。</p>`:''}
+        <p class="issued muted">判断生成于 ${time(r.issuedAt)} ${clocks[key][1]} · 人工核对</p>
+        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。主观判断为“${esc(v.outlook)}”。复核窗口仅表示下次观察时段，剩余时间尚未验证。</p>`:''}
       </details>
     </article>`;
   }
@@ -93,8 +126,7 @@
       <p>${link(prev.source,prev.context)}</p><p class="muted">输出于 ${time(prev.issuedAt)} ${clocks[key][1]}</p></details>`:'';
     root.innerHTML=`<p class="muted stamp">截至 ${time(r.asOf)} ${clocks[key][1]} · ${tag}</p>
       ${first}${r.core.slice(1).map(s=>leader(s,r,key)).join('')}
-      ${r.watch.length?`<div class="watch"><h4>早期观察</h4>${r.watch.map(s=>`<p>${link(s.link,s.name)}　${esc(s.why)}</p>`).join('')}</div>`:''}
-      <div class="issued muted">判断生成于 ${time(r.issuedAt)} ${clocks[key][1]} · 人工核对</div>
+      ${r.watch.length?`<details class="watch method"><summary>早期观察</summary>${r.watch.map(s=>`<p>${link(s.link,s.name)}　${esc(s.why)}</p>`).join('')}</details>`:''}
       ${earlier}`;
     root.dataset.state=held?'held':stale?'stale':'verified';
     root.dispatchEvent(new CustomEvent('radar-judgment',{bubbles:true,detail:r}));

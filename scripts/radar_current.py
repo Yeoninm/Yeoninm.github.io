@@ -6,7 +6,8 @@ import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
+from unicodedata import normalize
 from zoneinfo import ZoneInfo
 
 from radar_contract import CLOSE, close, stamp
@@ -15,6 +16,19 @@ from radar_core import sessions
 SCHEMA = 'radar.current/1'
 STAGES = {'启动','增强','延续','高位延续','分化','接力','退潮','结束'}
 ROLES = {'产业核心','资金龙头'}
+# Mirror the audited public host list and rejected markers in assets/radar-current.js.
+PUBLIC_HOSTS=frozenset("""github.com finance.eastmoney.com www.cls.cn www.stcn.com www.yicai.com
+web.ifzq.gtimg.cn qt.gtimg.cn disc.static.szse.cn static.cninfo.com.cn www.cninfo.com.cn
+star.sse.com.cn www.sse.com.cn www.szse.cn www.csindex.com.cn www.ssga.com
+www.whitehouse.gov www.sec.gov www.nyse.com www.nasdaq.com stockanalysis.com www.reuters.com
+data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.io forum.zcashcommunity.com""".split())
+INTERNAL=re.compile(r'合成分组|测试分组|模拟时钟|模拟分组|随机价格|虚构主题|内部回归|测试数据|测试主题|测试主线|模拟行情|'
+                    r'(?<![a-z])(?:fixture|synthetic|simulation|simulated|mock|test|demo|dummy|debug|fake|sandbox|example|replay|shadow|asset\d+)(?![a-z])',re.I)
+
+
+def public_text(value):
+    clean=normalize('NFKC',value)
+    return not INTERNAL.search(clean) and not re.search(r'[\x00-\x1f\u200b-\u200f\u202a-\u202e\ufeff]',clean)
 
 
 def require(ok, message='invalid observation'):
@@ -27,13 +41,17 @@ def fields(obj, names):
 
 
 def text(value):
-    require(isinstance(value,str) and value.strip()==value and 0<len(value)<=180)
+    require(isinstance(value,str) and value.strip()==value and 0<len(value)<=180 and public_text(value))
 
 
 def url(value):
-    link = urlsplit(value)
-    require(link.scheme=='https' and link.hostname and not link.username and not link.password,
-            'expected public HTTPS evidence')
+    require(isinstance(value,str) and public_text(unquote(value)) and not re.search(r'[\\\s]',value))
+    link=urlsplit(value)
+    require(link.scheme=='https' and link.hostname in PUBLIC_HOSTS and link.netloc==link.hostname
+            and len(link.path)>1,'expected approved public evidence')
+    if link.hostname=='github.com':
+        require(re.fullmatch(r'https://github\.com/Yeoninm/Yeoninm\.github\.io/(?:commit/[a-f0-9]{40}|issues/[1-5]#issuecomment-\d+)',value),
+                'unscoped provenance')
 
 
 def local(value, market):
@@ -63,6 +81,14 @@ def expires(market, observed):
     raise ValueError('no next close')
 
 
+def validate_expiry(market,observed,issued,value):
+    expiry=local(value,market)
+    end=stamp(expires(market,observed))
+    # Dot's rolling snapshots may expire early. A US close can carry a one-hour publication grace.
+    limit=end+timedelta(hours=1) if market=='US' else end
+    require(issued<expiry<=limit,'invalid validity window')
+
+
 def verify(doc, market, now):
     fields(doc,'schema market zone records')
     require(doc['schema']==SCHEMA and doc['market']==market and doc['zone']==CLOSE[market][0])
@@ -73,7 +99,8 @@ def verify(doc, market, now):
         fields(row,'asOf issuedAt validUntil method status context source change core watch')
         observed,issued = (local(row[key],market) for key in ('asOf','issuedAt'))
         day = row['asOf'][:10]
-        require(observed<=issued<=now and row['validUntil']==expires(market,observed),'invalid clock')
+        require(observed<=issued<=now,'invalid clock')
+        validate_expiry(market,observed,issued,row['validUntil'])
         require(market=='CRYPTO' or (day in sessions(market,day) and observed<=close(market,day)))
         require(row['method'] in ('manual/1','archive/1') and row['status']=='verified')
         if row['method']=='archive/1':
@@ -87,7 +114,8 @@ def verify(doc, market, now):
         for story in row['core']+row['watch']:
             core = story in row['core']
             fields(story,'id name why link'+(' stage burst first days lag record alertedAt review representatives' if core else ''))
-            require(re.fullmatch('[a-z0-9-]{1,48}',story['id']))
+            require(isinstance(story['id'],str) and public_text(story['id']) and
+                    re.fullmatch(market.lower()+r'-[a-z][a-z0-9]*(?:-[a-z0-9]+)*',story['id']) and len(story['id'])<=48)
             text(story['name'])
             text(story['why'])
             url(story['link'])
@@ -97,8 +125,9 @@ def verify(doc, market, now):
             if not core:
                 continue
             first = local(story['first'],market)
-            require(first<=issued and story['stage'] in STAGES)
+            require(first<=observed and story['stage'] in STAGES)
             require(story['alertedAt'] is None,'delivery belongs to Dot')
+            require(type(story['days']) is int and type(story['lag']) is int)
             require(lifespan(market,story['burst'],story['first'][:10],day)==(story['days'],story['lag']))
             url(story['record'])
             identity = (story['id'],story['burst'])
@@ -129,6 +158,7 @@ def verify(doc, market, now):
             text(change['fact'])
             url(change['link'])
         prev = row
+    require(prev['method']=='manual/1','empty current feed')
     return doc
 
 
