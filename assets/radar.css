@@ -167,7 +167,19 @@ html[data-theme="dark"] #radar { --muted:#adb8c4; --blue:#79b8ff; --rule:#39424e
 #radar .band { height:34px; position:relative; background:linear-gradient(to right,var(--rule) 1px,transparent 1px) 0 center / var(--month-width,8.333%) 14px repeat-x }
 #radar .band::before { content:""; position:absolute; left:0; right:0; top:50%; background:var(--rule); height:1px }
 #radar .run { position:absolute; top:calc(50% - 3px); height:6px; background:var(--blue) }
-#radar .run.unknown { background:var(--axis) }
+#radar .run.unknown, #radar .run.ended, #radar .run.evidence { background:var(--axis) }
+#radar .lane { position:absolute; inset:0 }
+#radar .lane.upper { bottom:50% }
+#radar .lane.lower { top:50% }
+#radar .run { min-width:2px; border-radius:2px }
+#radar .run:hover { outline:2px solid var(--blue) }
+#radar .band .peak { border:2px solid var(--blue); background:var(--shade); border-radius:50% }
+#radar .key .sample-line, #radar .key .replay-line { display:inline-block; width:14px; height:5px; vertical-align:middle; background:var(--axis) }
+#radar .key .replay-line { background:var(--blue) }
+#radar .coverage { margin:12px 0 }
+#radar .coverage summary { color:var(--muted); font-weight:400; font-size:14px }
+#radar .coverage .month-counts { display:grid; grid-template-columns:repeat(12,1fr); text-align:center; font-size:13px; row-gap:8px }
+@media(max-width:600px) { #radar .coverage .month-counts { grid-template-columns:repeat(6,1fr) } }
 #radar .dot { display:inline-block; box-sizing:border-box; width:7px; height:7px; vertical-align:middle; color:var(--blue) }
 #radar .band .dot { position:absolute; top:50%; transform:translate(-50%,-50%) }
 #radar .burst { background:var(--blue); border-radius:50% }

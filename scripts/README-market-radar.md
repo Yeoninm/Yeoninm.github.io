@@ -129,7 +129,7 @@ node --check assets/radar-history.js
 - r5-raw/life-1 沿用 91d7dd63 的 R5_raw 入选规则。冻结的[阶段映射](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8243412852)用于首版展示，独立于 FWD-01。未跟踪时首次入选记启动。增强、分化和结束按当期及过去的可见数据判定，其余日期保留上一阶段。跟踪中再次入选不重置起点，缺失中断，不用新名册回填。保留未结束、未成熟、负收益及期初存续区间。里程碑只表示代理代码在回放中触发规则，同一产业链可重叠。
 - dates 为真实日期，names 为入选代码名称。at 为区间起点在 dates 的零基位置。steps 依次记录相对日期位置、阶段、到下一阶段或截点的涨跌和最大回撤。move 为归一化区间累计涨跌，rel 为它减去同时段完整横截面中位数。dd 含期初收盘。high 只在结束后回看区间最高收盘，post 按 5/10/20 期依次给出结束后涨跌、相对强弱和最大回撤。null 为未成熟，gap 表示数据中断。涨跌与差值用基点整数存储。所有指标以未舍入的计算值独立取整。只输出衍生曲线与展示所需字段。
 
-## L6-R2 年度主线与首屏
+## L6-R2 年度主线与首屏（旧版，A 股现用 L8）
 
 [工作单](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8245947078)及[时间修订](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8245954162)只调整展示。原网址及 #CN、#US、#CRYPTO、#replay-cn、#replay-us、#replay-crypto 继续可用。后面三个锚点落在年度视图。候选工具默认收起，展开时才读取对应的 radar-history-*。单点区间需手选，仅显示日期与数据未满。美股和 Crypto 没有核实的年度叙事时只列历史代理截止日。
 
@@ -168,7 +168,7 @@ node --check assets/radar-current.js
 - `radar-basket-cn.json` 是独立的归一化价格参照，与当前判断的市场、叙事 ID、代表名单、爆发日、首次实际记录和观察日期逐项匹配。日期不符或价格未齐时停止显示这条曲线，保留判断。12 月 31 日的代表股来自[当天午报](https://www.cls.cn/detail/2578201)。以未复权收盘价计算每日等权价格指数，比较沪深 300 收盘表现。名单在爆发后才确定，历史表现包含事后选择，涨停时也可能无法成交，不能作投资组合实绩。
 - 预热、爆发和发现有三个不同起点。图从预热首日归零。sinceBurst 用已核实爆发日收盘，sinceRecord 用不早于首次人工记录的首个市场收盘。实际预警另属 Dot，未核实时不生成预警后收益。各段分别重置累计收益与历史高点。最大回撤为区间内收盘价格相对截至当日最高收盘的最小变化。至少需要两个收盘点，单点时数值为 null。首次记录当日的收盘只能确定基点。
 - `radar-narratives-{cn,us,crypto}.json` 的每个观察区间增加 sinceBurst。计算截止日取末次有证据的观察和价格归档中的较早一日，剔除前后参考点。以基点整数存储涨跌、最大回撤及相对固定基准的差值。中国板块、美股行业和加密资产分别对照同期完整的通达信板块、Fama/French 49 个行业及 11 种现货的中位数。美股存储例外，SNDK、MU、WDC、STX 每日等权对照 SPY。现货日线来自 Coin Metrics（CC BY-NC 4.0），US 与 Crypto 原始归档分别截至 2026-05-29 和 2026-05-23。当前人工观察有独立的新时点，不能拿旧代理数据补齐实时区间。
-- 2026 年视图默认最新在上，近 3 月对应本版年度最后三个月。各市场只列有当时出处且能重建价格的部分观察。没有发现证据的历史观察不填写首次雷达记录、提前量或送达。空白月份没有覆盖。现有 12 条叙事、13 个观察区间不构成命中率分母。
+- 2026 年视图默认最新在上，近 3 月对应本版年度最后三个月。各市场只列有当时出处且能重建价格的部分观察。没有发现证据的历史观察不填写首次雷达记录、提前量或送达。空白月份没有覆盖。当时的 12 条叙事、13 个观察区间不构成命中率分母。
 
 在仓库外使用已核验的 L3 输入及只读的腾讯公开行情缓存。以下为本版固定观察窗口的离线复核，不能作为定时日更。原始行情与新目录均留在本机。
 
@@ -180,3 +180,20 @@ python3 -B scripts/verify_prices.py
 ```
 
 价格缓存采用 [腾讯日线](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002212,day,2026-11-16,2027-01-01,70,)的未复权响应。A 股文件名为 bar-代码.json，含 sz002212、sz002912、sz003029、sh000300。会同该日收盘后独立获取的 [cn-quotes](https://qt.gtimg.cn/q=sz002912,sz003029,sz002212,sh000300) 核对昨收与收盘价。实时响应随时间滚动，时点不符时保留已有摘要。美股存储用 jan-代码.json，四股使用 .OQ，SPY 用 .AM，查询自 2025-12-24 至 2026-01-17 的 60 条上限日线。未公开原始缓存时可直接用公开摘要和合成边界测试核对日期、重定基准、回撤与缺口。
+
+## L8-COVERAGE 年度历史补录
+
+[任务与验收例](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8269443110)。仅 A 股年表切换为 `observations/2`。L7 当前判断、V1、海外年表、原始候选文件和日更命令不变。只把页面、历史脚本、样式与 A 股归一化年表一起发布。历史页失败单独重试。以下生成器留在开发分支，不接入每日发布。
+
+- 用冻结的 R5、401 个通达信板块全量重建 635 段，逐点核对原归档。coverage.monthly 统计各月显示起点数量（1 月含期初延续）。再以同期报道人工配对 16 个主题、29 段，跨月背景放在 logic，重叠代理保留独立的 code、proxy 和曲线。单行按末次观察排序，摘要取持续最长的一段，同长取最近。近三月保留相交区间的完整起止。每段可点开，完整候选仍在折叠层。
+- 无 basis 沿用 L7 的 burst 与 sinceBurst。basis 为 r5 时 selected 和 exit 对应原始入选和规则退出。evidence 的 sample 到末次资料日仅为有价格的观察区间。两者都使用 result，不填写实际发现、爆发或确认结束日期。区间内有报道的个股爆发另标。以起点收盘为基准，days 含首尾。每段重新计算回撤、同日相对涨跌，预热不计入摘要。规则回放、事后叙事、实际人工记录和真实送达各自独立。年末回顾仅用于查找缺项，不能用人工选例计算召回率。
+- 除 L3 原始 tdx.csv 之外，从[冻结申万归档](https://github.com/zl1990118-design/sw-index-data/tree/c7eb02d6bedbcfd8ee87890816c1d82daf46b07e)将 sw/850818.json、sw/801081.json 及 delta/2026-09.json 至 2026-12.json 按原路径放在 `$LAB/inputs/l8sw/`。按文件摘要、分类、冲突重复行和[交易日历](https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml)核验。用申万三级半导体设备收盘点位对照二级半导体，不进行个股复权。至 12 月 30 日仅 236/241 日有数据，缺 9/30、10/15、11/26、11/27、11/30。仅取连续窗口，原研究 9 月 29 日截止线不变。
+- 通达信 880588 在本归档内的 2026 年首笔为 6 月 5 日。二、五月不具备板块判定条件。另存[风华高科](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz000636,day,2026-02-02,2026-06-12,120,)和[沪深 300](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000300,day,2026-02-02,2026-06-12,120,)响应为 `$LAB/inputs/cn8-sz000636.json`、`cn8-sh000300.json`。仅核对 85 个交易日的未复权 day 数组指纹，不依赖浮动报价字段。单股示例不可推算板块。创新药两段均使用 880652，9 月保留同期观察。任何输入缺失或版本变化均停止生成。
+
+```sh
+python3 -B scripts/radar_narratives.py --inputs "$LAB/inputs" --output "$LAB/coverage-check"
+cmp "$LAB/coverage-check/radar-narratives-cn.json" assets/data/radar-narratives-cn.json
+python3 -B scripts/verify_narratives.py
+python3 -B scripts/verify_prices.py
+node --check assets/radar-history.js
+```

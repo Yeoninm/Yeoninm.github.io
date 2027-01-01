@@ -51,7 +51,13 @@
       <text x="42" y="${y(v)+4}" text-anchor="end">${(v/100).toFixed(1)}</text>`;
     const axis=[min,0,max].filter(v=>v===0||Math.abs(y(v)-y(0))>=17).map(guide).join('');
     const high=e.high==null?'':`<circle cx="${x(e.high)}" cy="${y(e.move[e.high])}" r="5" class="peak"/>`;
-    const annotations=pins.map(([i,label])=>`<line class="pin" x1="${x(i)}" x2="${x(i)}" y1="20" y2="${height-27}"/>
+    let edge=0;
+    const annotations=pins.filter(([i,label])=>{
+      const half=label.length*6;
+      if(x(i)-half<edge)return false;
+      edge=x(i)+half+5;
+      return true;
+    }).map(([i,label])=>`<line class="pin" x1="${x(i)}" x2="${x(i)}" y1="20" y2="${height-27}"/>
       <text x="${Math.min(width-16,x(i))}" y="12" text-anchor="middle">${esc(label)}</text>`).join('');
     graph.innerHTML=`<svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="区间累计涨跌与相对基准的强弱曲线">
       ${axis}${annotations}${line(e.move,'total')}${line(e.rel,'relative')}${high}
@@ -227,17 +233,19 @@
 
   // Annual evidence is kept separate from automatic selection and notification logs.
   const labels={early:'初步走强',burst:'爆发',rise:'延续',again:'再扩散',split:'分化',
-    pullback:'回落',notice:'公告',end:'本波结束'};
+    pullback:'回落',notice:'公告',end:'本波结束',selected:'回放入选',exit:'回放退出',sample:'观察',peak:'区间高点'};
   const md=day=>day.slice(5).replace('-','/');
   const interval=w=>md(w.start)+' – '+md(w.last);
   const timing=w=>w.lag===null?'雷达未上线':(w.lag===0?'同日记录':(w.lag>0?'晚 ':'早 ')+Math.abs(w.lag)+' 个交易日');
   const https=u=>typeof u==='string'&&/^https:\/\//.test(u);
   const dated=days=>Array.isArray(days)&&days.length&&days.every((d,i)=>validDate(d)&&(!i||d>days[i-1]));
   function checkYear(d,key) {
-    if(d.schema!=='observations/1'||d.market!==key||d.year!==2026||!validDate(d.through)||
+    if(d.schema!==(key==='CN'?'observations/2':'observations/1')||d.market!==key||d.year!==2026||!validDate(d.through)||
        !Array.isArray(d.stories)||!d.stories.length)throw Error('Observation mismatch');
     if(key==='CN'){
-      const core=d.core,review=core.review;
+      const core=d.core,review=core.review,c=d.coverage;
+      if(!c||c.pool!==401||c.monthly.length!==12||!c.monthly.every(n=>integer(n)&&n>=0)||
+         c.monthly.reduce((a,b)=>a+b,0)!==635||!dated(c.missingSW)||!validDate(c.firstMLCC))throw Error('Invalid coverage');
       if(!validDate(d.asOf.slice(0,10))||!Number.isFinite(Date.parse(d.asOf))||!Number.isFinite(Date.parse(review.at))||
          !dated(review.window)||review.window.length!==5||review.window[0]<=d.asOf.slice(0,10)||
          !https(review.source)||!https(core.record)||core.name!==d.stories[0].name||
@@ -246,16 +254,21 @@
     for(const s of d.stories){
       if(!s.name||!s.proxy||!s.waves.length)throw Error('Missing story');
       for(const w of s.waves){
-        const facts=w.facts;
+        const facts=w.facts,basis=w.basis??'burst',stat=w.basis?w.result:w.sinceBurst;
+        const anchor={r5:'selected',evidence:'sample',burst:'burst'}[basis];
+        if(!anchor||facts.filter(f=>f.kind===anchor).length!==1||
+           (w.basis&&(key!=='CN'||w.first!==null||w.state!=='unknown'||'sinceBurst' in w||
+            w.start!==facts[0].day||!stat||(basis==='r5')!==(facts.at(-1).kind==='exit')))||
+           (w.code&&!/^\d{6}$/.test(w.code))||s.source&&!https(s.source))throw Error('Invalid anchor');
         if(!dated(facts.map(f=>f.day))||facts.some(f=>!Object.hasOwn(labels,f.kind)||
             typeof f.detail!=='string'||!f.links.length||!f.links.every(https)||!f.day.startsWith(d.year+'-'))||
-           w.start!==facts.find(f=>f.kind==='burst')?.day||w.last!==facts.at(-1).day||w.last>(key==='CN'?d.asOf.slice(0,10):d.through)||
+           w.start!==facts.find(f=>f.kind===anchor)?.day||w.last!==facts.at(-1).day||w.last>(key==='CN'?d.asOf.slice(0,10):d.through)||
            !integer(w.days)||w.days<1||
            w.days!==w.dates.filter(x=>x>=w.start&&x<=w.last).length+(w.last>d.through?1:0)||!['live','ended','unknown'].includes(w.state)||
            (w.state==='ended')!==(facts.at(-1).kind==='end')||
            (w.state==='live' ? key!=='CN'||!integer(w.lag)||!validDate(w.first)||w.first!==d.core.first||
              w.last!==d.asOf.slice(0,10)||(w.first===w.last&&w.lag!==w.days-1) : w.first!==null||w.lag!==null)||
-           (w.sinceBurst!==null&&(!validResult(w.sinceBurst)||w.sinceBurst.until!==w.dates.filter(day=>day<=w.last).at(-1)))||
+           (stat!==null&&(!validResult(stat)||stat.until!==w.dates.filter(day=>day<=w.last).at(-1)))||
            !dated(w.dates)||w.dates.length<2||w.dates.at(-1)>d.through||
            !w.dates.includes(w.start)||!checkPath(w.rel)||!checkPath(w.move)||
            w.move.length!==w.dates.length||w.rel.length!==w.dates.length)throw Error('Invalid wave');
@@ -264,8 +277,8 @@
   }
 
   function evidence(w) {
-    return '<ol class="facts">'+w.facts.map(f=>`<li><a href="${esc(f.links[0])}" aria-label="${f.day} ${labels[f.kind]}，查看报道">${md(f.day)}</a>
-      <span><b>${labels[f.kind]}</b>　${esc(f.detail)}${f.links[1]?' <a href="'+esc(f.links[1])+'">另见报道</a>':''}</span></li>`).join('')+'</ol>';
+    return '<ol class="facts">'+w.facts.map(f=>`<li><a href="${esc(f.links[0])}" aria-label="${f.day} ${labels[f.kind]}，查看依据">${md(f.day)}</a>
+      <span><b>${labels[f.kind]}</b>　${esc(f.detail)}${f.links[1]?' <a href="'+esc(f.links[1])+'">另见来源</a>':''}</span></li>`).join('')+'</ol>';
   }
 
   function validResult(stat){
@@ -386,54 +399,70 @@
   function strip(w,i,count) {
     const point=(date,type,title)=>`<i class="dot ${type}" style="left:${position(date,count)}%" title="${md(date)} ${title}" data-wave="${i}"></i>`;
     const start=position(w.start,count),end=position(w.last,count);
-    let html=`<i class="run ${w.state}" style="left:${start}%;width:${end-start}%" data-wave="${i}" title="${interval(w)}"></i>`;
+    let html=`<i class="run ${w.basis||w.state}" style="left:${start}%;width:${end-start}%" data-wave="${i}" title="${interval(w)}"></i>`;
     for(const f of w.facts) {
-      if(['burst','split','end'].includes(f.kind))html+=point(f.day,f.kind,labels[f.kind]);
+      if(['burst','split','end','peak'].includes(f.kind))html+=point(f.day,f.kind,labels[f.kind]);
     }
     if(w.first)html+=point(w.first,'record','雷达首次人工记录');
     if(w.state==='live')html+=point(w.last,'arrow','进行中');
     return html;
   }
   function caption(w) {
+    if(w.basis==='r5')return '回放入选至退出';
+    if(w.basis==='evidence')return '同期观察 · 起止待核';
     if(w.state==='live')return md(w.first)+' 记录 · '+timing(w);
     return (w.state==='ended'?'本波结束':'结束待核')+' · '+timing(w);
   }
   function storyRow(s,count,key) {
-    const custom=s.benchmark==='SPY',source=custom?{source:'腾讯行情',url:'https://gu.qq.com/usSPY'}:sources[key];
-    const ref=custom?'SPY':'同池中位数';
-    const recent=s.waves[0];
+    const custom=s.benchmark==='SPY',sw=s.code==='850818',example=s.code==='000636';
+    const source=sw?{source:'申万指数归档',url:s.source}:example?{source:'腾讯行情',url:'https://gu.qq.com/sz000636'}:
+      custom?{source:'腾讯行情',url:'https://gu.qq.com/usSPY'}:sources[key];
+    const ref=esc(s.benchmark||'同池中位数');
+    const focus=s.waves.reduce((a,b)=>a.days>=b.days?a:b);
+    const primary=s.waves.indexOf(focus);
     const row=document.createElement('details');
     row.className='story';
-    const phase=recent.facts.at(-1);
-    const summary=recent.state==='live'?labels[phase.kind]+' · 进行中':
+    const phase=focus.facts.at(-1);
+    const summary=focus.state==='live'?labels[phase.kind]+' · 进行中':
       md(phase.day)+' '+(phase.kind==='end'?'集中退潮':labels[phase.kind]);
+    const statPreview=focus.result||focus.sinceBurst;
+    const short=example?'风华高科 · 单股对照':s.waves.length>1?s.waves.length+' 段 · '+
+      (s.paired?'PCB / 铜箔':s.code==='880689'&&focus.code==='880491'?'半导体对照':'最近至 '+md(s.waves[0].last)):
+      focus.basis==='evidence'?'同期观察':focus.basis==='r5'?'历史回放':summary;
+    const band=s.waves.map((w,i)=>{
+      const html=strip(w,i,count);
+      return s.paired?'<span class="lane '+(w.code===s.code?'upper':'lower')+'">'+html+'</span>':html;
+    }).join('');
     row.innerHTML=`<summary class="year-grid">
       <span class="story-name"><strong>${esc(s.name)}</strong>
-        <small>${s.waves.length>1?s.waves.length+' 波观察':summary}</small></span>
-      <span class="band" aria-hidden="true">${s.waves.map((w,i)=>strip(w,i,count)).join('')}</span>
-      <span class="ranges">${s.waves.map((w,i)=>`<span data-wave="${i}">${interval(w)} · ${w.days} 日</span>`).join('')}
-        <small>${caption(recent)}</small></span>
+        <small>${short}</small></span>
+      <span class="band" aria-hidden="true">${band}</span>
+      <span class="ranges"><span data-wave="${primary}">${interval(focus)} · ${focus.days} 日</span>
+        <small>${focus.state==='live'?caption(focus):statPreview?(example?'单股':focus.basis==='r5'?'回放':'观察')+' '+pct(statPreview.change)+' · 回撤 '+pct(statPreview.dd):caption(focus)}</small></span>
     </summary>
     <div class="story-body"></div>`;
     const body=row.querySelector('.story-body');
-    let selected=0,resizeChart;
+    let selected=primary,resizeChart;
     function show(i) {
       selected=i;
       const w=s.waves[i],end=w.dates.at(-1);
+      const stat=w.basis?w.result:w.sinceBurst;
+      const basis=w.basis==='r5'?'回放区间':w.basis==='evidence'?'观察区间':key==='CN'?'板块爆发后':'爆发后';
       const choices=s.waves.length<2?'':'<div class="tools">'+s.waves.map((v,j)=>
-        '<button type="button" aria-pressed="'+(i===j)+'">'+interval(v)+'</button>').join('')+'</div>';
-      body.innerHTML=`${choices}
+        '<button type="button" aria-pressed="'+(i===j)+'">'+(s.paired?esc(v.proxy)+' ':'')+interval(v)+'</button>').join('')+'</div>';
+      body.innerHTML=`${s.logic?'<p>'+esc(s.logic)+'</p>':''}${choices}
         <p class="note">${interval(w)} · ${w.days} ${source.span||'个交易日'} · ${caption(w)}</p>
         ${evidence(w)}
         ${w.first?'<div class="history-basket"></div>':''}
-        <h4>${esc(s.proxy)} <small>价格代理 · ${esc(s.code)}</small></h4>
-        <div class="window-results">${results((key==='CN'?'板块爆发后':'爆发后')+' · '+md(w.start)+' 至 '+md(w.sinceBurst?.until||w.last),w.sinceBurst)}
-          <span>首次实际发现后　${w.first?'板块归档早于首次记录':'上线前，无实测区间'}</span></div>
+        <h4>${esc(w.proxy||s.proxy)} <small>价格代理 · ${esc(w.code||s.code)}</small></h4>
+        <div class="window-results">${results(basis+' · '+md(w.start)+' 至 '+md(stat?.until||w.last),stat)}
+          <span>相对${ref}　${stat?pct(stat.excess,' 个百分点'):'数据未满'}</span>
+          ${w.first?'<span>首次实际发现后　板块归档早于首次记录</span>':''}</div>
         <div class="legend"><span>预热起累计（%）</span><span>相对${ref}（百分点）</span></div>
         <div class="curve"></div>
         <input class="cursor" type="range" min="0" step="1" aria-label="逐日查看${esc(s.name)}价格代理">
         <div class="readout"></div>
-        <p class="note"><a href="${source.url}">${source.source}</a> · ${w.dates[0]} 至 ${end}。曲线自预热首日起算。${custom?'四股等权按未复权收盘价逐日计算，对照 SPY。':key==='CRYPTO'?'按 UTC 日线计算，对照同池 11 种现货的中位数。':key==='US'?'以行业组合为代理，对照 49 个行业的中位数。':'以板块为代理，对照同期数据完整的板块中位数。'}${end<w.last?'该板块归档尚无下一日收盘价。':''}</p>`;
+        <p class="note"><a href="${source.url}">${source.source}</a> · ${w.dates[0]} 至 ${end}。曲线自预热首日起算。${sw?'申万三级设备指数对照二级半导体指数 801081，使用指数收盘点位。设备与材料分开。':example?'仅为单只代表股的未复权收盘价，对照沪深 300，不能代表整个行业。':custom?'四股等权按未复权收盘价逐日计算，对照 SPY。':key==='CRYPTO'?'按 UTC 日线计算，对照同池 11 种现货的中位数。':key==='US'?'以行业组合为代理，对照 49 个行业的中位数。':'以板块为代理，对照同期数据完整的板块中位数。'}${end<w.last?'该板块归档尚无下一日收盘价。':''}</p>`;
       if(w.first&&s.code==='880901'){
         reference(body.querySelector('.history-basket'),'cn-security',w.start,w.first,w.last,['天融信','中新赛克','吉大正元']);
       }
@@ -445,8 +474,8 @@
         if(day>w.last)return w.state==='ended'?'结束后':'观察区间后';
         return '区间内';
       };
-      const pins=w.facts.filter(f=>['burst','split','pullback','end'].includes(f.kind)&&f.day<=end)
-        .map(f=>[w.dates.indexOf(f.day),f.kind==='end'?'结束':labels[f.kind]]);
+      const pins=w.facts.filter(f=>['burst','split','pullback','end','peak','selected','exit','sample'].includes(f.kind)&&f.day<=end)
+        .map(f=>[w.dates.indexOf(f.day),({end:'结束',selected:'入选',exit:'退出',peak:'高点'})[f.kind]||labels[f.kind]]);
       pins.unshift([0,'预热']);
       const render=()=>drawChart(body,w,index=>w.dates[index],stage,pins,
         w.dates.findLastIndex(day=>day<=w.last));
@@ -469,27 +498,40 @@
   async function annual(key) {
     const root=document.querySelector('#replay-'+key.toLowerCase()+' .year-body');
     try {
-      const res=await fetch('./assets/data/radar-narratives-'+key.toLowerCase()+'.json?v=2');
+      const res=await fetch('./assets/data/radar-narratives-'+key.toLowerCase()+'.json?v=3',{cache:'no-cache'});
       if(!res.ok)throw Error('Missing observations');
       const d=await res.json();
       checkYear(d,key);
       root.innerHTML=`<div class="year-filter"><span>部分历史观察 · ${key==='CRYPTO'?'UTC 日':'交易日'}</span>
         <button type="button" data-count="3" title="2026 年 10 月至 12 月">近 3 月</button><button type="button" data-count="12">全年</button></div>
-        <div class="key"><span><i class="dot burst"></i>爆发</span><span><i class="dot split"></i>分化</span><span><i class="dot end"></i>结束</span><span><i class="dot record"></i>首次记录</span><span><i class="dot arrow"></i>进行中</span></div>
+        <div class="key">${key==='CN'?'<span><i class="sample-line"></i>同期观察</span><span><i class="replay-line"></i>规则回放</span>':''}<span><i class="dot burst"></i>爆发</span><span><i class="dot split"></i>分化</span><span><i class="dot end"></i>结束</span><span><i class="dot record"></i>首次记录</span><span><i class="dot arrow"></i>进行中</span></div>
         <div class="bands"></div>`;
       const bands=root.querySelector('.bands');
       function range(count) {
         const min=d.year+'-'+String(13-count).padStart(2,'0')+'-01';
         const sliced=d.stories.map(s=>({...s,waves:s.waves.filter(w=>w.last>=min)})).filter(s=>s.waves.length);
         for(const b of root.querySelectorAll('[data-count]'))b.setAttribute('aria-pressed',String(Number(b.dataset.count)===count));
-        bands.innerHTML=`<div class="axis year-grid"><span>主线</span>${months(count)}<span>观察区间 · 交易日</span></div>`;
+        if(key==='CN'){
+          const n=sliced.reduce((t,s)=>t+s.waves.length,0);
+          root.querySelector('.year-filter span').textContent=sliced.length+' 个主题 · '+n+' 段历史对照';
+        }
+        bands.innerHTML=`<div class="axis year-grid"><span>主线</span>${months(count)}<span>最长一段 · ${key==='CRYPTO'?'UTC 日':'交易日'}</span></div>`;
         bands.style.setProperty('--month-width',100/count+'%');
         if(sliced.length)bands.append(...sliced.map(s=>storyRow(s,count,key)));
         else bands.insertAdjacentHTML('beforeend','<p class="note">所选月份尚未覆盖。</p>');
       }
       for(const b of root.querySelectorAll('[data-count]'))b.onclick=()=>range(Number(b.dataset.count));
       range(12);
-      root.insertAdjacentHTML('beforeend','<p class="note">历史价格归档截至 '+d.through+'。结束待核的仅计至末次观察。空白月份代表资料未覆盖，不能用于计算命中率。</p>');
+      if(key==='CN'){
+        root.insertAdjacentHTML('beforeend',`<details class="method coverage">
+          <summary>历史覆盖与缺口</summary>
+          <p>按月核对 ${d.coverage.pool} 个通达信板块，历史回放共 635 段。以下按图中起点所在月份计数，1 月包括期初延续段。</p>
+          <div class="month-counts">${d.coverage.monthly.map((n,i)=>'<span>'+(i+1)+'月<br>'+n+'</span>').join('')}</div>
+          <p>蓝色短线从规则入选画到退出，灰线仅连接有当时报道的观察日期。二者都不能证明当时发过提醒。多段主题右侧显示最长一段，可点时间带查看其余区间。</p>
+          <p>板块截至 ${d.through}。申万归档缺 ${d.coverage.missingSW.map(md).join('、')}，仅展示连续区间。MLCC 年内数据从 ${md(d.coverage.firstMLCC)} 起，此前用单股作旁证。</p>
+          <p><a href="https://finance.eastmoney.com/a/202612293966295067.html">月度热门概念</a>和<a href="https://finance.eastmoney.com/a/202612243963445796.html">年末行业回顾</a>仅用于事后查漏。这里选取的部分主题无法衡量雷达命中率。</p>
+        </details>`);
+      }else root.insertAdjacentHTML('beforeend','<p class="note">历史价格归档截至 '+d.through+'。结束待核的仅计至末次观察。空白月份代表资料未覆盖，不能用于计算命中率。</p>');
     } catch {
       root.innerHTML='<p class="note">年度观察暂时无法核对。<button type="button">重新读取</button></p>';
       root.querySelector('button').onclick=()=>annual(key);

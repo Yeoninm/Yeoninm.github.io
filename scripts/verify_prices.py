@@ -18,7 +18,7 @@ def read(name):
 class PriceTests(unittest.TestCase):
     def test_daily_calendars_and_anchors(self):
         seen=0
-        for key,count in [('cn',9),('us',2),('crypto',2)]:
+        for key,count in [('cn',29),('us',2),('crypto',2)]:
             d=read('radar-narratives-'+key+'.json')
             self.assertEqual(d['market'],key.upper())
             calendar=sessions(key.upper(),d['through']) if key!='crypto' else None
@@ -36,7 +36,7 @@ class PriceTests(unittest.TestCase):
                 self.assertTrue(all(x['links'] and all(y.startswith('https://') for y in x['links'])
                                     for x in w['facts']))
                 self.assertEqual(dates[5],w['facts'][0]['day'])
-                stat=w['sinceBurst']
+                stat=w['result'] if w.get('basis') else w['sinceBurst']
                 self.assertEqual(stat['until'],min(w['last'],d['through']))
                 path=[v+10000 for v in w['move'][dates.index(w['start']):dates.index(stat['until'])+1]]
                 self.assertGreaterEqual(len(path),2)
@@ -46,7 +46,7 @@ class PriceTests(unittest.TestCase):
                 if key!='cn':
                     self.assertEqual((w['first'],w['lag'],w['state']),(None,None,'unknown'))
                 seen+=1
-        self.assertEqual(seen,13)
+        self.assertEqual(seen,33)
 
     def test_published_basket_alignment(self):
         b=read('radar-basket-cn.json')

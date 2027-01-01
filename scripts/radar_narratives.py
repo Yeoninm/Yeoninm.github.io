@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 
 from radar_core import sessions
+from radar_coverage import extend, scan
 from radar_history import bp, measure
-from radar_reconcile import private, tdx
+from radar_reconcile import private
 
 YEAR = 2026
 AS_OF = '2026-12-31T11:30:00+08:00'  # end of the morning session, not report publication
@@ -82,12 +83,15 @@ OBSERVATIONS = [
 ]
 
 
-def wave(prices, code, facts, first=None,calendar=DAYS):
+def wave(prices, code, facts, first=None,calendar=DAYS,*,basis='burst',benchmark=None):
     dates = [f['day'] for f in facts]
     if (dates != sorted(set(dates)) or any(d not in calendar or int(d[:4]) != YEAR for d in dates)
             or any(not link.startswith('https://') for f in facts for link in f['links'])):
         raise ValueError('bad observation')
-    start, = (f['day'] for f in facts if f['kind']=='burst')
+    anchor = {'burst':'burst','r5':'selected','evidence':'sample'}[basis]
+    start, = (f['day'] for f in facts if f['kind']==anchor)
+    if basis!='burst' and (first or start!=dates[0] or (basis=='r5')!=(facts[-1]['kind']=='exit')):
+        raise ValueError('bad interval')
     last = dates[-1]
     if any(f['kind']=='end' for f in facts[:-1]) or (first and (first > last or last != AS_OF[:10])):
         raise ValueError('bad boundary')
@@ -100,28 +104,39 @@ def wave(prices, code, facts, first=None,calendar=DAYS):
     if len(chart_dates)<2 or start not in chart_dates:
         raise ValueError('missing history')
     col=prices.columns.get_loc(code)
-    move,rel,_ = measure(prices.values,col,lo,hi-1)
-    # Reset the return and the running peak at the verified breakout. Exclude follow-up.
+    if chart_dates!=[s for s in calendar if chart_dates[0]<=s<=chart_dates[-1]]:
+        raise ValueError('missing sessions')
+    def path(a,b):
+        gain,extra,dd = measure(prices.values,col,a,b)
+        if benchmark:
+            ref = prices[benchmark].iloc[a:b+1]
+            if ref.isna().any() or (ref<=0).any():
+                raise ValueError('invalid benchmark')
+            extra = gain-(ref.values/ref.iloc[0]-1)
+        return gain,extra,dd
+    move,rel,_ = path(lo,hi-1)
+    # Rebase at the documented anchor and exclude follow-up.
     left=lo+chart_dates.index(start)
     right=min(hi-1,prices.index.searchsorted(last,side='right')-1)
     outcome=None
     if right>left:
-        gain,extra,dd=measure(prices.values,col,left,right)
+        gain,extra,dd=path(left,right)
         outcome=dict(until=chart_dates[right-lo],change=bp(gain[-1]),excess=bp(extra[-1]),dd=dd)
+    stats = dict(sinceBurst=outcome) if basis=='burst' else dict(basis=basis,result=outcome)
     return dict(start=start, last=last, days=calendar.index(last)-calendar.index(start)+1,
                 state=state, first=first, lag=lag, facts=facts, dates=chart_dates,
-                move=[bp(v) for v in move], rel=[bp(v) for v in rel],sinceBurst=outcome)
+                move=[bp(v) for v in move], rel=[bp(v) for v in rel],**stats)
 
 
 def build(folder):
-    panel,names = tdx(folder/'tdx.csv')
-    prices = panel['close']
+    prices,names,archive,coverage = scan(folder)
     stories = []
     for name,code,groups in OBSERVATIONS:
         waves = [wave(prices,code,facts,FIRST if name==CORE['name'] and i==0 else None)
                  for i,facts in enumerate(groups)]
         stories.append(dict(name=name, proxy=names[code], code=code, waves=waves))
-    return dict(schema='observations/1',market='CN',year=YEAR,asOf=AS_OF,
+    extend(folder,stories,fact,wave,prices,names,archive)
+    return dict(coverage=coverage,schema='observations/2',market='CN',year=YEAR,asOf=AS_OF,
                 through=prices.index[-1].date().isoformat(), core=CORE, stories=stories)
 
 

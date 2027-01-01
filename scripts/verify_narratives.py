@@ -6,6 +6,7 @@ import unittest
 import pandas as pd
 
 from radar_core import sessions
+from radar_coverage import MISSING
 from radar_narratives import AS_OF, CORE, DAYS, OBSERVATIONS, fact, wave
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,20 +34,73 @@ class Annual(unittest.TestCase):
 
     def test_annual_order_and_evidence(self):
         stories = DATA['stories']
-        self.assertEqual((len(stories),len(ALL)),(8,9))
+        self.assertEqual((len(stories),len(ALL)),(16,29))
         self.assertEqual(len({s['name'] for s in stories}),len(stories))
         dates = [s['waves'][0]['last'] for s in stories]
         self.assertEqual(dates,sorted(dates,reverse=True))
-        for s,(name,code,groups) in zip(stories,OBSERVATIONS):
-            self.assertEqual((s['name'],s['code']),(name,code))
-            self.assertEqual(len(s['waves']),len(groups))
-            for w,group in zip(s['waves'],groups):
-                self.assertEqual(w['facts'],list(group))
+        self.assertEqual(DATA['schema'],'observations/2')
+        for s in stories:
+            self.assertEqual(s['waves'],sorted(s['waves'],key=lambda x:x['last'],reverse=True))
+            for w in s['waves']:
                 self.assertEqual(w['days'],sum(w['start']<=d<=w['last'] for d in DAYS))
-                self.assertEqual(w['state']=='ended',group[-1]['kind']=='end')
-                for f in group:
+                self.assertEqual(w['state']=='ended',w['facts'][-1]['kind']=='end')
+                for f in w['facts']:
                     self.assertIn(f['day'],DAYS)
                     self.assertTrue(f['links'] and all(x.startswith('https://') for x in f['links']))
+        for _,_,groups in OBSERVATIONS:
+            for group in groups:
+                self.assertTrue(any(all(f in w['facts'] for f in group) for w in ALL))
+
+    def test_replay_windows_are_identical(self):
+        a=json.loads((ROOT/'assets/data/radar-history-cn.json').read_bytes())
+        starts=[a['dates'][e['at']][5:7] for e in a['events']]
+        self.assertEqual(DATA['coverage']['monthly'],[starts.count(f'{m:02}') for m in range(1,13)])
+        self.assertEqual(sum(DATA['coverage']['monthly']),635)
+        self.assertEqual(DATA['coverage']['pool'],401)
+        seen=set()
+        for w in ALL:
+            if w.get('basis')!='r5':
+                continue
+            self.assertNotIn('sinceBurst',w)
+            e,=[e for e in a['events'] if e['code']==w['code'] and a['dates'][e['at']]==w['start']]
+            self.assertEqual(w['result'],dict(change=e['move'][-1],dd=e['dd'],excess=e['rel'][-1],
+                                              until=a['dates'][e['at']+len(e['move'])-1]))
+            self.assertEqual((w['facts'][0]['kind'],w['facts'][-1]['kind']),('selected','exit'))
+            self.assertEqual(w['days'],len(e['move']))
+            seen.add((w['code'],w['start'][5:],w['days'],w['result']['change']))
+        required={('880550','04-13',55,4154),('880646','04-15',54,4223),('880635','04-08',37,3223),
+                  ('880656','04-08',17,1472),('880656','05-11',24,198),('880656','08-06',14,450),
+                  ('880672','04-13',34,2717),('880311','07-08',19,1759),('880311','09-28',25,1075),
+                  ('880471','07-10',17,857),('880652','07-16',5,-767)}
+        self.assertTrue(required<=seen)
+
+    def test_proxies_and_gaps(self):
+        by_code={s['code']:s for s in DATA['stories']}
+        self.assertEqual({w['code'] for w in by_code['880550']['waves']},{'880550','880646'})
+        self.assertNotIn('880646',by_code)
+        self.assertEqual(DATA['coverage']['missingSW'],MISSING)
+        eq=by_code['850818']['waves'][0]
+        self.assertFalse(set(eq['dates'])&set(MISSING))
+        self.assertEqual(eq['dates'][eq['move'].index(max(eq['move']))],'2026-07-09')
+        self.assertEqual((eq['basis'],eq['result']['excess'],eq['result']['dd']),('evidence',2892,-3485))
+        self.assertEqual(DATA['coverage']['firstMLCC'],'2026-06-05')
+        self.assertEqual(by_code['000636']['benchmark'],'沪深 300')
+        self.assertTrue(all(w['basis']=='evidence' for w in by_code['000636']['waves']))
+        self.assertTrue(all(w.get('code',s['code'])!='880345' for s in DATA['stories'] for w in s['waves']))
+        self.assertEqual([w['basis'] for w in by_code['880652']['waves']],['evidence','r5'])
+
+    def test_window_requires_complete_dates_and_benchmark(self):
+        days=DAYS[-20:-1]
+        frame=pd.DataFrame({'p':range(101,120),'q':range(150,169)},index=pd.to_datetime(days))
+        facts=[fact(days[5],'sample','a','123'),fact(days[-6],'rise','b','234')]
+        def calc(p):
+            return wave(p,'p',facts,basis='evidence',benchmark='q')
+        self.assertIsNone(calc(frame)['first'])
+        with self.assertRaises(ValueError):
+            calc(frame.drop(frame.index[6]))
+        frame.iloc[6,1]=float('nan')
+        with self.assertRaises(ValueError):
+            calc(frame)
 
     def test_curve_dates_and_units(self):
         for w in ALL:
