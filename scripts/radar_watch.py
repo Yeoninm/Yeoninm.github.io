@@ -16,8 +16,11 @@ OWNER_ID = 24312895
 INTERVAL = 2 * 60 * 60
 HOME = Path.home()/'Library'/'Application Support'/'io.github.yeoninm.radar-inbox'
 TASK = r'(?:L[1-9][0-9]{0,5}(?:-[A-Z0-9]{1,20}){0,6}|RADAR-ACCEPT-01)'
-DISPATCH = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[((?:urgent / |authorized / )?queued|(?:priority|P0) / implementation-ready)\](?=\s|$)')
+DISPATCH = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[((?:urgent / |authorized / )?queued|'
+                      r'(?:priority|P0|reviewed-fail) / implementation-ready|priority / scope restriction)\](?=\s|$)')
+FOLLOWUP = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[(scope clarified|claimed)\](?=\s|$)')
 RECEIPT = re.compile(r'^\[Local Codex\]\[('+TASK+r')\]\[(claimed|engineering-ready|ready|blocked|reviewed)\](?=\s|$)',re.M)
+CLOSED = ('ready','reviewed','returned','dot-owned')
 VERSION = re.compile(r'^input=([a-f0-9]{40})$',re.M)
 # Explicit one-time ledger for superseded pre-L8 work. Never skip a new dispatch by ID alone.
 REPLACED = {8241650641: 'L5', 8244328793: 'L6-R1', 8247065603: 'L7'}
@@ -84,16 +87,36 @@ def queue(rows,now):
             # A priority follow-up annotates the active version, not a second job.
             if m[2].startswith('priority') and not versions and task in active and not edited:
                 job = jobs[active[task]]
-                if job['status'] not in ('ready','reviewed'):
+                if job['status'] not in CLOSED:
                     job['priority'] = number
                     continue
             version = versions[0] if len(versions)==1 and not edited else str(number)+'-'+str(at)
             key = task+'@'+version
+            # A rejection reopens only the reviewed input. Preserve the previous
+            # receipt in the ledger without reporting a second pending review.
+            if m[2].startswith('reviewed-fail') and not edited and len(versions)<=1:
+                prior = key if versions else active.get(task)
+                if prior in jobs and jobs[prior]['status'] in ('engineering-ready','ready','reviewed'):
+                    if prior == key:
+                        jobs[key].update(status='queued',at=at,returned_by=number)
+                        continue
+                    jobs[prior].update(status='returned',returned_by=number)
             if key in jobs:
                 continue
             active[task] = key
             jobs[key] = dict(task=task,version=version,comment=number,
                             status='review' if edited or len(versions)>1 else 'queued',at=at)
+        elif not edited and (followup:=FOLLOWUP.match(body)):
+            task,action = followup.groups()
+            versions = VERSION.findall(body)
+            if len(versions)>1:
+                continue
+            key = task+'@'+versions[0] if versions else active.get(task)
+            if key in jobs and jobs[key]['status'] not in CLOSED+('review',) and at>=jobs[key]['at']:
+                if action=='scope clarified':
+                    jobs[key]['scope'] = number
+                elif jobs[key]['status']=='queued':
+                    jobs[key].update(status='dot-owned',owner_comment=number,at=at)
         elif body.startswith('[Local Codex]') and not edited:
             for task,state in RECEIPT.findall(body):
                 if task not in active:
@@ -107,7 +130,7 @@ def queue(rows,now):
                 job = jobs[key]
                 if at<job['at']:
                     continue
-                if job['status']=='review' or job['status'] in ('ready','reviewed'):
+                if job['status']=='review' or job['status'] in CLOSED:
                     continue
                 job.update(status=state,at=at)
     for v in jobs.values():
@@ -137,7 +160,7 @@ def current(con):
     return dict(last_success=last,latest=row,interval=INTERVAL,models=0,executions=0,
                 counts=dict(con.execute('SELECT n,count FROM cards')),
                 open=[json.loads(s) for s, in con.execute('SELECT metadata FROM tasks')
-                      if json.loads(s)['status'] not in ('ready','reviewed')])
+                      if json.loads(s)['status'] not in CLOSED])
 
 
 def tick(con,now,fetch=collect,force=False):

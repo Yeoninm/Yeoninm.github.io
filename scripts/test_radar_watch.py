@@ -41,6 +41,44 @@ class Watch(TestCase):
         self.assertEqual([(r['task'],r['status']) for r in w.queue(rows,self.t)],
                          [('L9-PRODUCT-01','engineering-ready'),('RADAR-ACCEPT-01','queued')])
 
+    def test_return_replaces_pending_receipt_and_scope_is_attached(self):
+        rows=[comment(1,text='[Dot][L9-PRODUCT-01][P0 / implementation-ready] gate'),
+              comment(2,text='[Local Codex][L9-PRODUCT-01][engineering-ready] candidate'),
+              comment(3,text='[Dot][L9-PRODUCT-01][reviewed-fail / implementation-ready] retry'),
+              comment(4,text='[Dot][L9-EXISTING-QUALITY-01][priority / scope restriction] defect'),
+              comment(5,text='[Dot][L9-EXISTING-QUALITY-01][scope clarified] same work'),
+              comment(6,text='[Local Codex][L9-PRODUCT-01][claimed] gate\n'
+                             '[Local Codex][L9-EXISTING-QUALITY-01][claimed] history')]
+        self.assertEqual(w.tick(self.con,self.t,lambda:cards(*rows[:2])),'ok')
+        self.assertEqual(w.tick(self.con,self.t+60,lambda:cards(*rows),force=True),'ok')
+        work=sorted(w.current(self.con)['open'],key=lambda j:j['comment'])
+        self.assertEqual([(j['comment'],j['status']) for j in work],[(3,'claimed'),(4,'claimed')])
+        self.assertEqual(work[-1]['scope'],5)
+        self.assertEqual(w.queue(rows,self.t)[0]['returned_by'],3)
+
+    def test_return_with_explicit_input_does_not_reopen_other_versions(self):
+        v='\ninput='+'a'*40
+        rows=[comment(1,text='[Dot][L9-R2][queued] original'+v),
+              comment(2,text='[Local Codex][L9-R2][engineering-ready] sent'+v),
+              comment(3,text='[Dot][L9-R2][queued] another\ninput='+'b'*40),
+              comment(4,text='[Dot][L9-R2][reviewed-fail / implementation-ready] retry'+v),
+              comment(5,text='[Local Codex][L9-R2][claimed] repair'+v)]
+        jobs=w.queue(rows,self.t)
+        self.assertEqual([j['status'] for j in jobs],['claimed','queued'])
+        self.assertEqual(jobs[0]['returned_by'],4)
+        self.assertNotIn('returned_by',jobs[1])
+
+    def test_owner_handoff_and_invalid_returns(self):
+        a=comment(1,'L9-CURRENT')
+        b=comment(2,text='[Dot][L9-CURRENT][claimed] taken')
+        c=comment(3,text='[Dot][L9-CURRENT][reviewed-fail / implementation-ready] retry')
+        self.assertEqual(w.queue([a,b],self.t)[0]['status'],'dot-owned')
+        self.assertEqual(w.queue([a,dict(b,author_association='MEMBER')],self.t)[0]['status'],'queued')
+        self.assertFalse(w.queue([dict(c,issue_url='elsewhere')],self.t))
+        self.assertFalse(w.queue([comment(4,text='[Dot][L9][scope clarified] context only')],self.t))
+        edited=dict(c,updated_at='2027-01-01T00:10:00Z')
+        self.assertEqual(w.queue([edited],self.t)[0]['status'],'review')
+
     def test_scope_and_edited(self):
         row=comment()
         bad=[dict(row,author_association='MEMBER'),dict(row,issue_url='other'),dict(row,user=dict(id=0,login='Yeoninm')),

@@ -63,6 +63,8 @@ python3 -B scripts/radar_study.py --cache /tmp/radar-20261230 --output /tmp/rada
 
 ## 本机定时读取（L8）
 
+L9 兼容了 P0 和 RADAR-ACCEPT-01。工程提交（engineering-ready）单独记录，不能据此认定 Dot 正在验收。所有者退回（reviewed-fail / implementation-ready）后，旧提交从当前待办移入历史，修复按新派单跟踪。遇到同一明确输入版本则重新打开该版本。范围限制可单独成单，后续范围澄清只附加评论编号。Dot 自行认领尚在排队的任务后，本地不再重复列为待办。以实际 Issue 最新结论为准。
+
 经用户授权，开发期使用 macOS 用户级 LaunchAgent `io.github.yeoninm.radar-inbox`。登录后和每 7200 秒以系统 Python 隔离运行本机审核过的 `radar_watch.py --immediate` 副本。只读固定 GitHub 仓库 #1–4，按 #2 所有者派单和回执整理本机待办。模型调用、执行、发信、写入 GitHub 和部署均不在定时任务中。只有工程会话核实输入与权限后才实际签收。睡眠、未登录或网络故障会推迟检查。
 
 - 只认所有者数字 ID、登录名、OWNER 身份及指定 Issue。支持 L8-COVERAGE 等多段编号和优先级补充。版本可在独立一行注明 `input=完整40位小写提交号`，无版本时按评论 ID 和更新时间区分。明确版本的重复派单合并，修订待复核，优先补充不重复建单。未提交 ready 的 claimed 或 blocked 超过两小时重新列为待检查。已替代的三条早期派单仅按旧评论号登记。
