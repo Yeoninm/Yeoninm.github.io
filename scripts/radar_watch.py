@@ -16,7 +16,7 @@ OWNER_ID = 24312895
 INTERVAL = 2 * 60 * 60
 HOME = Path.home()/'Library'/'Application Support'/'io.github.yeoninm.radar-inbox'
 TASK = r'(?:L[1-9][0-9]{0,5}(?:-[A-Z0-9]{1,20}){0,6}|RADAR-ACCEPT-01)'
-DISPATCH = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[((?:urgent / |authorized / )?queued|'
+DISPATCH = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[((?:urgent / |authorized / |priority / )?queued|'
                       r'(?:priority|P0|reviewed-fail) / implementation-ready|priority / scope restriction)\](?=\s|$)')
 FOLLOWUP = re.compile(r'^\[Dot\]\[('+TASK+r')\]\[(scope clarified|claimed)\](?=\s|$)')
 RECEIPT = re.compile(r'^\[Local Codex\]\[('+TASK+r')\]\[(claimed|engineering-ready|ready|blocked|reviewed)\](?=\s|$)',re.M)
@@ -163,6 +163,18 @@ def current(con):
                       if json.loads(s)['status'] not in CLOSED])
 
 
+def retry_after(exc,now,failures):
+    due=now+min(INTERVAL,300*2**min(5,failures-1))
+    if isinstance(exc,HTTPError) and exc.code in (403,429) and exc.headers:
+        def number(key):
+            value=exc.headers.get(key,'')
+            return int(value) if re.fullmatch('[0-9]{1,12}',value or '') else 0
+        if exc.headers.get('X-RateLimit-Remaining')=='0':
+            due=max(due,number('X-RateLimit-Reset')+5)
+        due=max(due,now+number('Retry-After'))
+    return due
+
+
 def tick(con,now,fetch=collect,force=False):
     con.execute('BEGIN IMMEDIATE')
     try:
@@ -181,7 +193,7 @@ def tick(con,now,fetch=collect,force=False):
         except (OSError,URLError,ValueError,KeyError,IndexError,AttributeError,TypeError) as exc:
             reason = 'http-'+str(exc.code) if isinstance(exc,HTTPError) else ('network' if isinstance(exc,OSError) else 'invalid')
             fails = 1+int(row[2] if row else 0)
-            con.execute('INSERT INTO polls VALUES (?,?,?,?)',(now,reason,fails,now+min(INTERVAL,300*2**min(5,fails-1))))
+            con.execute('INSERT INTO polls VALUES (?,?,?,?)',(now,reason,fails,retry_after(exc,now,fails)))
             return reason
         # Update atomically. Missing or deleted work stays visible until explicitly reconciled.
         for n,(digest,count) in summary.items():

@@ -133,3 +133,29 @@ class Watch(TestCase):
             w.collect()
         with patch.object(w,'read_api',return_value=dict(issue,repository_url='wrong')), self.assertRaises(ValueError):
             w.collect()
+
+    def test_priority_queue_is_visible_once_and_never_executes_text(self):
+        task='L10-BACKTEST-01'
+        rows=[comment(1,text=f'[Dot][{task}][priority / queued] private input'),
+              comment(2,text=f'[Local Codex][{task}][claimed] in progress'),
+              comment(3,text=f'[Dot][{task}][priority / queued] update')]
+        self.assertEqual(w.tick(self.con,self.t,lambda:cards(*rows)),'ok')
+        state=w.current(self.con)
+        self.assertEqual([(a['task'],a['comment'],a['status'],a['priority']) for a in state['open']],
+                         [(task,1,'claimed',3)])
+        self.assertNotIn('private input',str(state))
+        self.assertEqual((state['models'],state['executions']),(0,0))
+
+    def test_rate_limit_reset_preserves_state_and_cannot_be_forced(self):
+        self.assertEqual(w.tick(self.con,self.t,lambda:cards(comment())),'ok')
+        previous=w.current(self.con)['open']
+        now=self.t+7200
+        headers={'X-RateLimit-Remaining':'0','X-RateLimit-Reset':str(now+1800),'Retry-After':'600'}
+        def limited():
+            raise HTTPError(w.API,403,'limit',headers,None)
+        self.assertEqual(w.tick(self.con,now,limited),'http-403')
+        self.assertEqual(w.current(self.con)['latest'][3],now+1805)
+        self.assertEqual(w.tick(self.con,now+900,limited,True),'not-due')
+        self.assertEqual(w.current(self.con)['open'],previous)
+        self.assertEqual(w.tick(self.con,now+1805,lambda:cards(comment())),'ok')
+        self.assertEqual(w.current(self.con)['latest'][2],0)
