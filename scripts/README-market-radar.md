@@ -353,3 +353,13 @@ python3 -B -m unittest discover -s scripts -p test_radar_l10_panel.py
 - 来源目录中的 french.zip 为 [Kenneth French 49 行业日收益](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_Daily_CSV.zip) 的 CRSP 202610 版。只读市值加权表。历史数值存在修订，单独全段复跑，禁止把修订差异记为算法增益。原始归档与新文件各自锁定，版本不符先停。
 - [Coin Metrics](https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD,volume_reported_spot_usd_1d&start_time=2026-05-01&end_time=2026-12-31&page_size=1000) 仅将 assets 改为原池小写代码，按每个代码保存为 btc-daily.json 等。按列名排序拼接原始响应核摘要。按 UTC 核对 23 天重叠期、22 个相邻价格收益和成交额，再用原始最后一日作衔接。停更、缺失、重复、翻页或版本变化一律拦截。
 - coverage.json 保存起止时间、版本摘要和覆盖。各市场各状态分开统计。alerts.csv 是逐条发信模拟，events.csv 是去重事件。misses.csv 按首个合格窗口当日的冷却和名次标注漏报，归因只针对该日。attribution.csv 将落空提醒按绝对涨幅、超额、同池名次、持续性顺序记首个失败条件。FWD-01 命中不能等同于 G5 爆发前命中。板块、行业组合和单币均是代理，不能当成逐日真实成员。
+
+### L10 板块价格复核
+
+在仓库外保存 [通达信日线归档](https://data.tdx.com.cn/vipdoc/hsjday.zip) ETag `6b375cb8-2151a96b` 的三个字节段。central 取 558049915–558999914，boards1 取 213520262–231100093，boards2 取 231100094–249039136。首尾均含，正文和响应头分别用 .bin 与 .hdr。须同一发布版，校验目录摘要、每个文件名、长度和 CRC。旧版本已更替时须有原归档，否则停止。
+
+```sh
+python3 -B scripts/radar_l10_tdx.py --inputs "$LAB/inputs" --source "$LAB/L10-20270102/sources" --out "$LAB/L10-20270102/cn-end-tails"
+```
+
+核对历史重叠的每个值和缺口后再延长板块基准。另复核 #5 选出的三个已知案例，按从入选日起连续可比的全池累计收益中位数算相对回撤，连续两期至少 H/2 后次期收盘退出。delta_pp 复核原档案的入选及结束日，proxy_delta_bp_cost 统一改为入选、结束信号次期收盘并按双边成本计算差额。next_r5 只记录下一次原 R5 入选。该诊断没有这些板块的时点成分、领先组与成员成交额，不能代替 X1，也不反推新规则。
