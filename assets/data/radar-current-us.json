@@ -21,6 +21,68 @@
       "change": null,
       "issuedAt": "2026-12-31T02:24:57-05:00",
       "validUntil": "2026-12-31T16:00:00-05:00"
+    },
+    {
+      "asOf": "2026-12-31T16:00:00-05:00",
+      "issuedAt": "2027-01-01T09:45:01-05:00",
+      "validUntil": "2027-01-04T17:00:00-05:00",
+      "context": "12/31 纽约收盘，标普500 ETF -0.85%，铜矿ETF COPX +7.29%，七只铜相关股票全部上涨。1/1 美股休市。",
+      "source": "https://stockanalysis.com/etf/copx/history/",
+      "method": "manual/1",
+      "status": "verified",
+      "core": [
+        {
+          "id": "us-copper",
+          "name": "铜矿 / 精炼铜",
+          "stage": "启动",
+          "why": "美国对精炼铜征收15%进口关税，FCX +12.53%、HBM +13.05%，SCCO +4.53%，板块逆市扩散。",
+          "link": "https://www.whitehouse.gov/presidential-actions/2026/12/further-strengthening-actions-taken-to-adjust-imports-of-copper-into-the-united-states/",
+          "first": "2026-12-31T07:59:37-05:00",
+          "record": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677",
+          "burst": "2026-12-31",
+          "days": 1,
+          "lag": 0,
+          "alertedAt": null,
+          "representatives": [
+            {
+              "name": "Freeport-McMoRan（FCX）",
+              "role": "产业核心",
+              "link": "https://www.sec.gov/Archives/edgar/data/831259/000083125926000045/a3q2026exhibit991.htm"
+            },
+            {
+              "name": "Hudbay（HBM）",
+              "role": "资金龙头",
+              "link": "https://stockanalysis.com/stocks/hbm/history/"
+            },
+            {
+              "name": "Southern Copper（SCCO）",
+              "role": "产业核心",
+              "link": "https://stockanalysis.com/stocks/scco/history/"
+            }
+          ],
+          "review": {
+            "at": "2027-01-01T09:45:01-05:00",
+            "method": "人工研判 v1",
+            "outlook": "节后首周预计仍活跃，关注铜价与板块接力。",
+            "window": [
+              "2027-01-04",
+              "2027-01-05",
+              "2027-01-06",
+              "2027-01-07",
+              "2027-01-08"
+            ],
+            "result": null,
+            "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677"
+          }
+        }
+      ],
+      "watch": [],
+      "change": {
+        "from": "2026-12-31T02:24:57-05:00",
+        "type": "启动",
+        "fact": "铜矿取代云安全成为最强观察方向，7只代表全数逆市走高。",
+        "link": "https://stockanalysis.com/etf/copx/history/"
+      }
     }
   ]
 }
