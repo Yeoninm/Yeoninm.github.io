@@ -87,7 +87,7 @@
     {
       "asOf": "2027-01-01T18:57:34+00:00",
       "issuedAt": "2027-01-01T18:58:17+00:00",
-      "validUntil": "2027-01-02T02:00:00+00:00",
+      "validUntil": "2027-01-02T00:00:00+00:00",
       "context": "1/1 18:57 UTC 现货滚动24小时：BTC -0.29%，STRK +3.26%、ZEC +0.16%、DASH +1.16%、ZAMA -2.41%，市场普反弹。",
       "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8288505684",
       "method": "manual/1",
