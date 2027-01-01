@@ -33,18 +33,73 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
   };
   const date=d=>d.slice(5,10).replace('-','/');
   const time=d=>d.slice(0,16).replace('T',' ');
-  const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d).toISOString().startsWith(d);
+  const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&
+    Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  // The parity test compares every session with radar_core.sessions and US early closes.
+  const closed={
+    CN:{
+      2025:'0101 0128-0204 0404 0501-0505 0602 1001-1008',
+      2026:'0101-0103 0215-0223 0404-0406 0501-0505 0619-0621 0925-0927 1001-1007',
+      2027:'0101-0103 0205-0213 0403-0405 0501-0505 0609 0915 1001-1007'
+    },
+    US:{
+      2025:'0101 0109 0120 0217 0418 0526 0619 0704 0901 1127 1225',
+      2026:'0101 0119 0216 0403 0525 0619 0703 0907 1126 1225',
+      2027:'0101 0118 0215 0326 0531 0618 0705 0906 1125 1224'
+    }
+  };
+  const early=new Set('2025-07-03 2025-11-28 2025-12-24 2026-11-27 2026-12-24 2027-11-26'.split(' '));
+  const sessions={};
+  const dayMs=86400000;
+  function calendar(key) {
+    if(sessions[key])return sessions[key];
+    const days=new Map();
+    for(const [year,exceptions] of Object.entries(closed[key])){
+      const ranges=exceptions.split(' ').map(x=>x.split('-'));
+      for(let t=Date.parse(year+'-01-01');t<=Date.parse(year+'-12-31');t+=dayMs){
+        const d=new Date(t),iso=d.toISOString().slice(0,10),md=iso.slice(5).replace('-','');
+        if(![0,6].includes(d.getUTCDay())&&!ranges.some(x=>x[0]<=md&&md<=x.at(-1)))days.set(iso,days.size);
+      }
+    }
+    return sessions[key]=days;
+  }
+  function session(key,d) {
+    if(!validDay(d))return undefined;
+    return key==='CRYPTO'?Date.parse(d)/dayMs:calendar(key).get(d);
+  }
+  function closeTime(key,d,grace=0){
+    const hour=key==='CN'?15:early.has(d)?13:16;
+    return d+'T'+(hour+grace)+':00:00';
+  }
+  // Compare validated market-local wall times, including across New York DST changes.
+  function validInterval(key,r){
+    const d=r.asOf.slice(0,10),asOf=r.asOf.slice(0,19),expiry=r.validUntil.slice(0,19);
+    if(key==='CRYPTO')return Date.parse(r.validUntil)<=Date.parse(d)+dayMs;
+    if(session(key,d)===undefined||asOf>closeTime(key,d))return false;
+    for(let n=0;n<15;n++){
+      const next=new Date(Date.parse(d)+n*dayMs).toISOString().slice(0,10);
+      if(session(key,next)===undefined)continue;
+      const end=closeTime(key,next);
+      if(end<=asOf)continue;
+      return expiry<=closeTime(key,next,key==='US'?1:0);
+    }
+    return false;
+  }
+  function validSpan(key,s,r){
+    const start=session(key,s.burst),first=session(key,s.first.slice(0,10)),now=session(key,r.asOf.slice(0,10));
+    return [start,first,now].every(Number.isInteger)&&start<=now&&first<=now&&
+      s.days===now-start+1&&s.lag===first-start;
+  }
   function validCore(s,r,key) {
     const reps=s.representatives,v=s.review;
     return shape(s,'id name why link stage burst first days lag record alertedAt review representatives')&&
       stages.has(s.stage)&&clock(s.first,key)&&Date.parse(s.first)<=Date.parse(r.asOf)&&url(s.record)&&
-      validDay(s.burst)&&s.burst<=r.asOf.slice(0,10)&&Number.isSafeInteger(s.days)&&s.days>0&&
-      Number.isSafeInteger(s.lag)&&s.lag<s.days&&s.alertedAt===null&&
+      validSpan(key,s,r)&&s.alertedAt===null&&
       Array.isArray(reps)&&[2,3].includes(reps.length)&&new Set(reps.map(x=>x.name)).size===reps.length&&
       reps.every(x=>shape(x,'name link role')&&words(x.name)&&url(x.link)&&['资金龙头','产业核心'].includes(x.role))&&
       new Set(reps.map(x=>x.role)).size===2&&
       (v===null||(shape(v,'at method outlook window source result')&&clock(v.at,key)&&Date.parse(v.at)<=Date.parse(r.issuedAt)&&words(v.method)&&words(v.outlook)&&
-        Array.isArray(v.window)&&v.window.length===5&&v.window.every((d,i)=>validDay(d)&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
+        Array.isArray(v.window)&&v.window.length===5&&v.window.every((d,i)=>session(key,d)!==undefined&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
   }
 
   function check(doc,key) {
@@ -55,7 +110,7 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
     for(const r of doc.records){
       if(!shape(r,'asOf issuedAt validUntil method status context source change core watch')||r.status!=='verified'||![r.asOf,r.issuedAt,r.validUntil].every(x=>clock(x,key))||
          Date.parse(r.asOf)>Date.parse(r.issuedAt)||Date.parse(r.issuedAt)>Date.now()||
-         Date.parse(r.validUntil)<=Date.parse(r.issuedAt)||!words(r.context)||!url(r.source)||
+         Date.parse(r.validUntil)<=Date.parse(r.issuedAt)||!validInterval(key,r)||!words(r.context)||!url(r.source)||
          !Array.isArray(r.core)||!Array.isArray(r.watch)||r.core.length>3||r.watch.length>2||
          (prev&&(Date.parse(r.issuedAt)<=Date.parse(prev.issuedAt)||Date.parse(r.asOf)<=Date.parse(prev.asOf))))
         throw Error('bad or out-of-order observation');
@@ -81,7 +136,7 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
   }
 
   // Node runs the same validation as the public renderer, without a DOM or a network request.
-  if(typeof document==='undefined'&&typeof module!=='undefined'){module.exports={check};return}
+  if(typeof document==='undefined'&&typeof module!=='undefined'){module.exports={check,calendar,closeTime,validInterval,validSpan};return}
 
   function leader(s,r,key,changeLine='') {
     const unit=key==='CRYPTO'?' 个 UTC 日':' 个交易日',v=s.review;

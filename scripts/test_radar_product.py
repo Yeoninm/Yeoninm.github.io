@@ -10,7 +10,9 @@ import tempfile
 import unittest
 
 from radar_product import ROOT, public_files, renderer, run
-from radar_current import verify
+from radar_current import lifespan, session_close, verify
+from radar_core import CLOSED, sessions
+from radar_observations import EARLY
 
 
 class Public(unittest.TestCase):
@@ -27,6 +29,47 @@ class Public(unittest.TestCase):
             verify(doc,'CN',datetime.now(timezone.utc))
         with self.assertRaises(ValueError):
             renderer(doc,'CN',self.script)
+
+    def test_cross_runtime_calendar_and_lag(self):
+        program="""const {calendar,closeTime,validSpan,validInterval}=require(process.argv[1]);
+        const z=JSON.parse(require('fs').readFileSync(0,'utf8'));
+        console.log(JSON.stringify({
+            dates:['CN','US'].map(k=>[...calendar(k)].map(([d,i])=>[closeTime(k,d),i])),
+            spans:z.spans.map(([k,s,r])=>validSpan(k,s,r)),
+            clocks:z.clocks.map(([k,r])=>validInterval(k,r))
+        }))"""
+        spans=[]
+        for market,burst,first,end in [
+                ('US','2026-12-31','2026-12-31','2026-12-31'),
+                ('US','2026-03-06','2026-03-05','2026-03-09'),
+                ('CN','2026-09-30','2026-10-08','2026-10-09'),
+                ('CRYPTO','2026-12-30','2026-12-31','2027-01-01')]:
+            days,lag=lifespan(market,burst,first,end)
+            for d,l in [(days,lag),(999,-900),(days+1,lag),(days,lag-1)]:
+                spans.append([market,dict(first=first,burst=burst,days=d,lag=l),dict(asOf=end)])
+        clocks=[['US',dict(asOf='2026-12-24T12:00:00-05:00',validUntil='2026-12-24T14:00:00-05:00')],
+                ['US',dict(asOf='2026-12-24T13:00:01-05:00',validUntil='2026-12-28T16:00:00-05:00')],
+                ['US',dict(asOf='2026-03-06T16:00:00-05:00',validUntil='2026-03-09T17:00:01-04:00')],
+                ['CN',dict(asOf='2026-12-31T15:00:00+08:00',validUntil='2027-01-04T15:00:00+08:00')],
+                ['CRYPTO',dict(asOf='2026-12-31T23:00:00+00:00',validUntil='2027-01-01T00:00:01+00:00')]]
+        out=json.loads(subprocess.check_output(['node','-e',program,str(self.script)],
+                       input=json.dumps(dict(spans=spans,clocks=clocks)).encode(),timeout=15))
+        for key,dates in zip(('CN','US'),out['dates']):
+            days=sessions(key,str(max(CLOSED[key]))+'-12-31')
+            expected=[[d+('T15:00:00' if key=='CN' else 'T13:00:00' if d in EARLY else 'T16:00:00'),i]
+                      for i,d in enumerate(days)]
+            self.assertEqual(dates,expected)
+        self.assertEqual(session_close('US','2026-12-24').isoformat(),'2026-12-24T13:00:00-05:00')
+        self.assertEqual(out['spans'],[True,False,False,False]*4)
+        self.assertEqual(out['clocks'],[True,False,False,True,False])
+
+    def test_impossible_lifespan_and_expiry(self):
+        for update in [dict(days=999,lag=-900),dict(days=12),dict(lag=-1),dict(burst='2026-12-20')]:
+            doc=deepcopy(self.doc)
+            doc['records'][-1]['core'][0].update(update)
+            self.rejects(doc)
+        self.doc['records'][-1]['validUntil']='2027-01-04T15:00:01+08:00'
+        self.rejects(self.doc)
 
     def test_manual_verified_cannot_mask_test_input(self):
         for target,values in [

@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from radar_contract import CLOSE, close, stamp
 from radar_core import sessions
+from radar_observations import us_close
 
 SCHEMA = 'radar.current/1'
 STAGES = {'启动','增强','延续','高位延续','分化','接力','退潮','结束'}
@@ -61,6 +62,8 @@ def local(value, market):
 
 
 def lifespan(market, burst, first, day):
+    for value in (burst,first,day):
+        require(isinstance(value,str) and re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}',value),'invalid date')
     require(max(first,burst)<=day)
     if market=='CRYPTO':
         def idx(d):
@@ -70,14 +73,18 @@ def lifespan(market, burst, first, day):
     return idx(day)-idx(burst)+1, idx(first)-idx(burst)
 
 
+def session_close(market,day):
+    return us_close(day) if market=='US' else close(market,day)
+
+
 def expires(market, observed):
     # The next scheduled close, never the device calendar or another market's cutoff.
     if market=='CRYPTO':
         return close(market,observed.date().isoformat()).isoformat()
     for offset in range(15):
         day = (observed.date()+timedelta(days=offset)).isoformat()
-        if day in sessions(market,day) and close(market,day)>observed:
-            return close(market,day).isoformat()
+        if day in sessions(market,day) and session_close(market,day)>observed:
+            return session_close(market,day).isoformat()
     raise ValueError('no next close')
 
 
@@ -101,7 +108,7 @@ def verify(doc, market, now):
         day = row['asOf'][:10]
         require(observed<=issued<=now,'invalid clock')
         validate_expiry(market,observed,issued,row['validUntil'])
-        require(market=='CRYPTO' or (day in sessions(market,day) and observed<=close(market,day)))
+        require(market=='CRYPTO' or (day in sessions(market,day) and observed<=session_close(market,day)))
         require(row['method'] in ('manual/1','archive/1') and row['status']=='verified')
         if row['method']=='archive/1':
             require(not prev and not row['core'] and not row['watch'] and not row['change'] and

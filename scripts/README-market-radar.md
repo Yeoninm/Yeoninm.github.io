@@ -175,7 +175,8 @@ node --check assets/radar-history.js
 
 [工作单](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8247065603)。每个市场单独读取 `assets/data/radar-current-{cn,us,crypto}.json`。L6-R2 的年表继续用于历史观察，首页不再依赖年表或 HTML 内的人工正文。Dot 的 V1 日更、发信和回放均不写当前判断。没有启动新定时器。
 
-- `radar.current/1` 以 market、zone 和只追加的 records 组成。上海、纽约、UTC 分别记录真实的 asOf、issuedAt 和 validUntil。前两者分别为证据截点、生成判断时间，均不代指送达。日线在下个计划收盘后过期，盘中在当次收盘过期，加密滚动观察在下个 UTC 零点过期。时间基准按 radar_core 日历，纽约按常规 16 时保守截止。
+- `radar.current/1` 以 market、zone 和只追加的 records 组成。上海、纽约、UTC 分别记录真实的 asOf、issuedAt 和 validUntil。前两者分别为证据截点、生成判断时间，均不代指送达。日线以下个计划收盘为过期基准，盘中用当次收盘，加密滚动观察用下个 UTC 零点。美股允许提前到期或最多一小时发布宽限。纽约常规收盘为 16 时，提前收盘按 radar_observations.us_close 的 13 时核对。
+- 服务端与浏览器分别按 radar_core 日历重算 days 和 lag。days 为爆发日至观察日的交易日数（含首尾），lag 为首次记录日相对爆发日的交易日差，早发现为负。加密按 UTC 自然日。更新交易所日历时同步 assets/radar-current.js 的 closed 和 early，运行 test_radar_product.py 逐日比对。本次只修时间校验，格式、调用和数据写入职责不变。
 - `archive/1` 仅保留 b04ab5e 的午间原始判断与提交时间供核对。新数据为 `manual/1`，需有可核实的市场证据与出处。主线最多 3 条，按编辑核实的优先级排序，最多 2 条独立早期观察。相同 id 或同名不重复。尚无 G4 模型结论。产业核心核实主营，资金龙头按连板表现，未推断净流入。首次人工核心记录、预警送达与候选回放分开。首次无比较基线时 change 为空，后续仅与上条真实记录的 issuedAt 匹配才允许写变化。
 - 公开依据来自[沪深行情](https://gu.qq.com/)与文中所列公告和市场报道、[美股收盘](https://finance.eastmoney.com/a/202612313968510162.html)、[币安公开现货接口](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only)及同期报道。滚动 24 小时按接口实际截止时间展示，仅核对可验证样本。原始响应及非公开跟踪池均留在本机。
 - 工程端只在独立目录更新已核实的一份公开摘要。先复制该市场已发布文件，新增条目可参考最后一条记录，省略 issuedAt、validUntil，脚本自动填写。失败、过期、同一观察重复或时间倒退均拒绝写入。浏览器按市场保留最近验证成功的公开数据，失败显示旧时点与重试；从未读到时显示缺口。禁止将原始行情、私有设置或告警数据作为条目。
