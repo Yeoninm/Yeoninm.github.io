@@ -363,3 +363,7 @@ python3 -B scripts/radar_l10_tdx.py --inputs "$LAB/inputs" --source "$LAB/L10-20
 ```
 
 核对历史重叠的每个值和缺口后再延长板块基准。另复核 #5 选出的三个已知案例，按从入选日起连续可比的全池累计收益中位数算相对回撤，连续两期至少 H/2 后次期收盘退出。delta_pp 复核原档案的入选及结束日，proxy_delta_bp_cost 统一改为入选、结束信号次期收盘并按双边成本计算差额。next_r5 只记录下一次原 R5 入选。该诊断没有这些板块的时点成分、领先组与成员成交额，不能代替 X1，也不反推新规则。
+
+### V1 来源日期复核
+
+只读核验旧榜预选的分层样本。将取数主表首屏和六个预定板块明细保存在独立目录，允许另加固定检查对象。运行 `python3 -B scripts/radar_source_dates.py --previous "$OLD" --main "$MAIN_HTML" --details "$PRIVATE"/detail-*.html --at "$CHECKED_AT"`。核对主表日期、详情标题、图表区间、JSON 序列末日与最近 21 个完整交易日，按 canonical 去重。缺项、休市日或伪日期保留旧数据并返回 2。dates-only 只表示日期抽查通过，不能替代全池、滚动收益、流量、个股与到达时点证明，始终 publish=false。脚本不运行网页代码，也不写入网站。
