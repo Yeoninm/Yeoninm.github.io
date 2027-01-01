@@ -18,7 +18,7 @@ layout: default
 
 ### [长江理论](yangtze-river-theory.md)
 
-<font size="1">持续更新 · 最近更新：2026 年 12 月 29 日</font>
+<font size="1">持续更新 · 最近更新：2027 年 1 月 1 日</font>
 
 <details class="year-archive" open markdown="1">
 <summary>投资札记</summary>
