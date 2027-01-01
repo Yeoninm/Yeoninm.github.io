@@ -30,6 +30,29 @@ function fromHash() { selectMarket(location.hash.slice(1).replace(/^replay-/i,''
 window.addEventListener('hashchange', fromHash);
 fromHash();
 
+// Keep the evidence ranking's close date separate from the current narrative.
+let snapshotDate = null, currentCloseDate = null;
+function updateCloseLabel() {
+  const asof=$('asof');
+  if(!snapshotDate) { asof.textContent=''; return; }
+  const behind=currentCloseDate && currentCloseDate>snapshotDate;
+  asof.textContent=' · '+snapshotDate+' 收盘'+
+    (behind?'（主线 '+currentCloseDate+' 收盘；榜单待更新）':'');
+}
+document.addEventListener('radar-judgment',event=>{
+  const root=event.target;
+  if(root?.dataset?.current!=='CN')return;
+  const r=event.detail, asOf=r?.asOf;
+  // Only an explicitly validated closing observation is a reference close.
+  // An intraday timestamp, invalid record or failed fetch is not a missing close.
+  const day=typeof asOf==='string'&&/^20\d\d-\d\d-\d\dT15:00:00\+08:00$/.test(asOf)?asOf.slice(0,10):null;
+  const date=day?new Date(day+'T07:00:00Z'):null;
+  currentCloseDate=['verified','stale'].includes(root.dataset.state)&&r?.status==='verified'&&
+    date&&Number.isFinite(+date)&&date.toISOString().slice(0,10)===day&&
+    ![0,6].includes(date.getUTCDay())?day:null;
+  updateCloseLabel();
+});
+
 function snapshotTime(data) {
   const close = Date.parse(data.date+'T15:00:00+08:00');
   const checked = Date.parse(data.checked_at);
@@ -86,7 +109,6 @@ function render(data) {
   const all=[...byId.values()].sort((a,b)=>a.rank-b.rank);
   if(!all.length || all.length>data.scored_count)throw Error('Invalid coverage');
   const hasChanges=all.some(r=>Number.isInteger(r.rank_delta));
-  $('asof').textContent=' · '+data.date+' 收盘';
   const stages=['全部','新启动观察','持续走强','高位分化'];
   const controls=stages.map((s,i)=>'<button type="button" data-stage="'+s+'" aria-pressed="'+(i===0)+'">'+s+'</button>').join('');
   $('root').innerHTML=note(esc(context))+note('当日有 '+data.scored_count+' 个可评分板块，合并公开榜单后展示 '+all.length+
@@ -129,6 +151,8 @@ function render(data) {
   };
   $('sort').onchange=$('search').oninput=()=>{open=null;fill()};
   fill();
+  snapshotDate=data.date;
+  updateCloseLabel();
   $('context').hidden=true;
   $('evidence').hidden=false;
 }
@@ -138,6 +162,8 @@ async function init() {
   render(await response.json());
 }
 init().catch(()=>{
+  snapshotDate=null;
+  updateCloseLabel();
   $('context').textContent='暂时无法核对收盘快照，请稍后重试。';
   $('context').hidden=false;
   $('evidence').hidden=true;
