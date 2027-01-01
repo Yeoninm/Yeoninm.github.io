@@ -141,6 +141,21 @@ class VF(unittest.TestCase):
         del v["spot_etf_5d_net_flow"]
         self.assertNotEqual(g.evaluate_vf("ETH",v)["state"],"BUY-R")
 
+    def test_confirmed_local_and_crypto_risk_veto_not_unknown(self):
+        v={"mvrv_30d_min":1,"sopr_7d_mean":1.01,"spot_etf_exists":True,
+           "spot_etf_5d_net_flow":1,"structural_ok":True,"crypto_risk_ok":False}
+        self.assertEqual(g.evaluate_vf("BTC",v)["risk"],"veto")
+        self.assertEqual(g.evaluate_vf("BTC",v)["state"],"veto")
+        del v["crypto_risk_ok"]
+        self.assertEqual(g.evaluate_vf("BTC",v)["risk"],"unknown")
+        v=base_index()
+        v.update(actual_eps_yoy_pct=5,actual_eps_same_basket=True,local_risk_ok=False,
+                 orders_profit_collection_ok=True)
+        self.assertEqual(g.evaluate_vf("159558",v)["risk"],"veto")
+        self.assertEqual(g.evaluate_vf("159558",v)["state"],"veto")
+        del v["local_risk_ok"]
+        self.assertEqual(g.evaluate_vf("159558",v)["risk"],"unknown")
+
     def test_same_asset_and_future_evidence(self):
         d={"asset":"NDX","as_of":"2026-01-05","available_at":"2026-01-06T15:00:00+00:00",
            "source":"primary","revision":"v1","value":10}
@@ -161,11 +176,23 @@ class Overall(unittest.TestCase):
         self.assertEqual(x["stage"],"L0")
         self.assertIsNone(x["A"]["scores"]["A2"])
 
+    def test_b3_stability_is_half_improvement_required_for_full(self):
+        v=dict(ai_gap_narrowed=True,ai_fcf_stable=True,ai_long_term_demand_ok=True)
+        self.assertEqual(g.score_parts(v)["B3"],5)
+        v["ai_fcf_improved"]=False
+        self.assertEqual(g.score_parts(v)["B3"],5)
+        v["ai_fcf_improved"]=True
+        self.assertEqual(g.score_parts(v)["B3"],10)
+        v["ai_long_term_demand_ok"]=False
+        self.assertEqual(g.score_parts(v)["B3"],5)
+        self.assertEqual(g.score_parts(dict(ai_gap_narrowed=False,ai_fcf_stable=False,ai_fcf_improved=False))["B3"],0)
+        self.assertIsNone(g.score_parts(dict(ai_gap_narrowed=True))["B3"])
+
     def test_full_gate_requires_prior_and_economics(self):
         v=dict(ndx_ath_drawdown_pct=40,ndx_pe_percentile_10y=20,ndx_percentile_comparable=True,
           hy_oas_60d_peak_bp=600,vix_20d_peak=40,hy_oas_peak_fall_bp=100,
           eps_4w_change_pct=2,eps_positive_two_periods=True,eps_comparable=True,
-          ai_gap_narrowed=True,ai_fcf_stable=True,ai_long_term_demand_ok=True,
+          ai_gap_narrowed=True,ai_fcf_stable=True,ai_fcf_improved=True,ai_long_term_demand_ok=True,
           ndx_above_ma50=True,ndx_breadth_50d_delta_20d_pp=10,
           real_rate_noncrisis_easing=True,nfci_noncrisis_easing=True,long_term_economics_ok=True)
         self.assertEqual(g.score_ab(v)["stage"],"L3")
