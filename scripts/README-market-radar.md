@@ -218,3 +218,34 @@ python3 -B scripts/verify_narratives.py
 python3 -B scripts/verify_prices.py
 node --check assets/radar-history.js
 ```
+
+## L8 独立验证，禁止接入发布
+
+### V1 跨日窗口
+
+[日期错位与正反对照](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8251649152)。只读核验，保持生产 V1 原样。观察日和滚动期分别取证，跨日相等仅记入 audit。主表写了新日期，或同一数据页稍后改变，都不能证明滚动期已更新。旧快照和失败样本由 Dot 隔离保存。不得把月榜当 20 个交易日，也不得用另一个指数证实同名主题。
+
+```sh
+python3 -B scripts/radar_v1_guard.py --previous assets/data/market-radar.json --candidate "$LAB/candidate.json" --evidence "$LAB/board-proof.json" --at "$DECISION_AT"
+python3 -B -m unittest discover -s scripts -p test_radar_v1_guard.py
+```
+
+证据映射以稳定板块 ID 为键。每个板块包含原 row、id、source、basis=same-board-close、detail_day、chart_end、up、down 和连续 21 个交易日的 bars。每条日线保留 day、close、available_at。fields 下的 r1、breadth、r5、r20 和 flow5 各有 period_start、period_end、available_at、source_revision 和 value。收益从前 N 个收盘起算，广度取当日，净流入按含当天的 5 日计算。流量单位固定为亿元，仅接受已独立核实的同口径合计 verified-total，或已验证可相加且有逐日 net 的 additive。输入须来自可信的独立采集，程序不能从表头推断字段时点，也不能鉴别伪造来源。
+
+按上一版名次分三层，每层用 ID 摘要固定选两项。入榜变化不能替换抽样。再核对全体被评分对象、代表股明细、股票榜单和覆盖率。缺证据、日期冲突或覆盖变化超过 10% 返回 hold 和退出码 2。相同交易日 unchanged。验证成功也仅为 verified-shadow，所有结果 publish=false。生产方尚未提供完整逐字段到达日志，禁止启用部分发布。
+
+### 海外市场独立观察
+
+每类证据单独采集到仓库外未使用的目录。仅美股读取 xlsx 需要 openpyxl。无需账户。失败时保留历史，重试另用新的采集目录。对同一缓存重放时省略 --fetch。命令逐条独立运行，不能因一条失败中断其他市场。
+
+```sh
+python3 -B scripts/radar_observations.py --kind us-close --inputs "$LAB/us-$RUN" --state "$LAB/observations" --fetch
+python3 -B scripts/radar_observations.py --kind crypto-day --inputs "$LAB/day-$RUN" --state "$LAB/observations" --fetch
+python3 -B scripts/radar_observations.py --kind crypto-rolling --inputs "$LAB/rolling-$RUN" --state "$LAB/observations" --fetch
+python3 -B -m unittest discover -s scripts -p test_radar_observations.py
+```
+
+- 美股按[交易所日历和提前收市安排](https://ir.theice.com/press/news-details/2024/NYSE-Group-Announces-2025-2026-and-2027-Holiday-and-Early-Closings-Calendar/default.aspx)确定最近完整纽约收盘。用 [SPY 公开持仓](https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx)与[11 只行业基金](https://www.ssga.com/us/en/intermediary/capabilities/equities/sector-investing/select-sector-etfs)股票逐项交叉。日期须一致且在含观察日的最近三个交易日内。使用[腾讯行情](https://qt.gtimg.cn/q=usSPY)收盘与昨收，校验时间、最高最低、显示精度及 SPY 日线。仅是标普大盘股截面，不代表全部美股。持仓发布日期与实际抓取分开，不倒填历史成分。
+- 加密资产按 [Binance 现货](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints)的 USDT 交易对扫描滚动 24 小时。剔除与 BTC 截止差超过一分钟及窗口不符的数据。完整 UTC 日单独读取 BTC 与预先列明的 53 个公开资产样本，检查 7 根连续日线，只比较相邻已收盘日。两类均需成交额至少 100 万 USDT、成交至少 100 笔。用 [Gate](https://www.gate.com/docs/developers/apiv4/en/spot/) 现货 BTC 独立核对两个端点，滚动取端点前最后一根已完成分钟线，差异达到 1% 则保留旧记录。10 组研究分类固定在 GROUPS 中，只看已映射样本，未映射的交易对不参与主题判断。未使用账户或自选信息。
+- 观察筛选仅供影子试验。每组至少 2 个、覆盖至少 80%，涨跌中位数为正且跑赢同窗基准至少 1 个百分点，至少三分之二成分跑赢基准。仅生成候选和广度等摘要，不生成当前判断。少于阈值或资料空缺均不能推断市场没有主线。无预估寿命、真实提醒或历史召回率结论。未接盘前数据，也不自动更新首屏。后续需更多时点和完整分类检验。
+- 每类独立留存 observation/1、period_start、period_end、available_at、source_revision、evidence_digest、覆盖与候选。以采集后核验时间保守记录可用时间。相同时点相同证据不刷新时间，有差异需复核。新窗口只标相邻、缺口或重叠，不能据此确认主线。当前人工判断契约不放宽。原始缓存只存私有目录，远端内容可变，复核需保存对应版本。现阶段不启动海外后台任务，不发送消息。
