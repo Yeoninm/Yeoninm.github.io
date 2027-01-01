@@ -71,6 +71,36 @@ class Public(unittest.TestCase):
         self.doc['records'][-1]['validUntil']='2027-01-04T15:00:01+08:00'
         self.rejects(self.doc)
 
+    def test_review_must_be_forward_at_assessment_and_live_when_issued(self):
+        sample=self.doc['records'][-1]['core'][0]['review']
+        verify(self.doc,'CN',datetime.now(timezone.utc))
+        renderer(self.doc,'CN',self.script)
+        for dates in [['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-07'],
+                      ['2026-12-31',*sample['window'][:4]],
+                      ['2027-01-01',*sample['window'][:4]],
+                      list(reversed(sample['window']))]:
+            doc=deepcopy(self.doc)
+            doc['records'][-1]['core'][0]['review']['window']=dates
+            self.rejects(doc)
+        sample['at']='2026-12-21T09:30:00+08:00'
+        sample['window']=['2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-28']
+        self.rejects(self.doc)
+
+    def test_review_calendar_boundary_and_historical_cache(self):
+        program="""const {expiredReview,validReviewDates}=require(process.argv[1]);
+        const samples=JSON.parse(require('fs').readFileSync(0,'utf8'));
+        console.log(JSON.stringify(samples.map(([k,v,boundary])=>{
+          const last=new Date(boundary);
+          return [validReviewDates(k,v,{issuedAt:v.at}),
+                  expiredReview(k,v,new Date(+last-1000)),expiredReview(k,v,last)];
+        })))"""
+        cases=[['US',dict(at='2027-01-01T09:45:01-05:00',window=['2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08']),'2027-01-08T16:00:00-05:00'],
+               ['US',dict(at='2026-12-17T15:05:00-05:00',window=['2026-12-18','2026-12-21','2026-12-22','2026-12-23','2026-12-24']),'2026-12-24T13:00:00-05:00'],
+               ['CRYPTO',dict(at='2027-01-01T14:45:01+00:00',window=['2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06']),'2027-01-07T00:00:00+00:00']]
+        out=json.loads(subprocess.check_output(['node','-e',program,str(self.script)],
+                       input=json.dumps(cases).encode(),timeout=15))
+        self.assertEqual(out,[[True,False,True]]*3)
+
     def test_manual_verified_cannot_mask_test_input(self):
         for target,values in [
             ('core',dict(id='test-fixture-1',name='合成分组 25',link='https://example.com/market')),

@@ -145,9 +145,13 @@ def verify(doc, market, now):
                 require(local(r['at'],market)<=issued and r['result'] is None)
                 text(r['method'])
                 text(r['outlook'])
-                require(len(r['window'])==5 and r['window']==sorted(set(r['window'])))
-                for date in r['window']:
+                window = r['window']
+                require(type(window) is list and len(window)==5 and all(type(d) is str for d in window))
+                require(window==sorted(set(window)) and window[0]>r['at'][:10],
+                        'review dates must follow the local assessment day')
+                for date in window:
                     close(market,date)
+                require(session_close(market,window[-1])>issued,'review expired before publication')
                 url(r['source'])
             reps = story['representatives']
             require(isinstance(reps,list) and 2<=len(reps)<=3)

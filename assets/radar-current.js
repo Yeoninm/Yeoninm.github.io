@@ -22,14 +22,16 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
     } catch {return false}
   }
   const link=(u,title)=>'<a href="'+esc(u)+'">'+esc(title)+'</a>';
-  const clock=(value,market)=>{
-    if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(value))return false;
-    const date=new Date(value);
-    if(!Number.isFinite(+date))return false;
+  function wallTime(date,market){
     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:clocks[market][0],hourCycle:'h23',
       year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(date);
     const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
-    return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second===value.slice(0,19);
+    return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second;
+  }
+  const clock=(value,market)=>{
+    if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(value))return false;
+    const date=new Date(value);
+    return Number.isFinite(+date)&&wallTime(date,market)===value.slice(0,19);
   };
   const date=d=>d.slice(5,10).replace('-','/');
   const time=d=>d.slice(0,16).replace('T',' ');
@@ -90,6 +92,19 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
     return [start,first,now].every(Number.isInteger)&&start<=now&&first<=now&&
       s.days===now-start+1&&s.lag===first-start;
   }
+  function windowEnd(key,day){
+    if(key!=='CRYPTO')return closeTime(key,day);
+    return new Date(Date.parse(day)+dayMs).toISOString().slice(0,19);
+  }
+  function validReviewDates(key,v,r){
+    const days=v.window;
+    return Array.isArray(days)&&days.length===5&&
+      days.every((d,i)=>session(key,d)!==undefined&&d>(i?days[i-1]:v.at.slice(0,10)))&&
+      windowEnd(key,days.at(-1))>r.issuedAt.slice(0,19);
+  }
+  function expiredReview(key,v,now=new Date()){
+    return wallTime(now,key)>=windowEnd(key,v.window.at(-1));
+  }
   function validCore(s,r,key) {
     const reps=s.representatives,v=s.review;
     return shape(s,'id name why link stage burst first days lag record alertedAt review representatives')&&
@@ -99,7 +114,7 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
       reps.every(x=>shape(x,'name link role')&&words(x.name)&&url(x.link)&&['资金龙头','产业核心'].includes(x.role))&&
       new Set(reps.map(x=>x.role)).size===2&&
       (v===null||(shape(v,'at method outlook window source result')&&clock(v.at,key)&&Date.parse(v.at)<=Date.parse(r.issuedAt)&&words(v.method)&&words(v.outlook)&&
-        Array.isArray(v.window)&&v.window.length===5&&v.window.every((d,i)=>session(key,d)!==undefined&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
+        validReviewDates(key,v,r)&&v.result===null&&url(v.source)));
   }
 
   function check(doc,key) {
@@ -136,7 +151,7 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
   }
 
   // Node runs the same validation as the public renderer, without a DOM or a network request.
-  if(typeof document==='undefined'&&typeof module!=='undefined'){module.exports={check,calendar,closeTime,validInterval,validSpan};return}
+  if(typeof document==='undefined'&&typeof module!=='undefined'){module.exports={check,calendar,closeTime,validInterval,validSpan,validReviewDates,expiredReview};return}
 
   function leader(s,r,key,changeLine='') {
     const unit=key==='CRYPTO'?' 个 UTC 日':' 个交易日',v=s.review;
@@ -144,7 +159,8 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
     const roles=['产业核心','资金龙头'].map(role=>'<span>'+role+'　'+
       s.representatives.filter(x=>x.role===role).map(x=>link(x.link,x.name)).join('、')+'</span>').join('');
     const exit=({结束:'本轮已结束',退潮:'已进入退潮阶段',分化:'已出现分化，撤退尚未确认'})[s.stage]||'本次记录未确认撤退';
-    const windowText=v?date(v.window[0])+' – '+date(v.window.at(-1)):'待核实';
+    const past=v&&expiredReview(key,v);
+    const windowText=past?'已结束':v?date(v.window[0])+' – '+date(v.window.at(-1)):'待核实';
     return `<article class="judgment" data-story="${s.id}">
       <h3>${esc(s.name)} <span class="phase">${esc(s.stage)}</span></h3>
       <p class="difference">${esc(r.core[0]===s&&r.change?r.change.fact:s.why)}</p>
@@ -164,7 +180,7 @@ data-api.binance.vision api.binance.com api.gateio.ws www.coindesk.com starknet.
         <p>${link(s.record,time(s.first)+' 首次人工记录')}，与本轮爆发相比${lag}。首次候选、回放发现待核，未核实实际送达。</p>
         <p>${link(r.source,r.context)}</p>
         <p class="issued muted">判断生成于 ${time(r.issuedAt)} ${clocks[key][1]} · 人工核对</p>
-        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。主观判断为“${esc(v.outlook)}”。复核窗口仅表示下次观察时段，剩余时间尚未验证。</p>`:''}
+        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。${past?'历史复核窗口已结束。':'主观判断为“'+esc(v.outlook)+'”。复核窗口仅表示下次观察时段，剩余时间尚未验证。'}</p>`:''}
       </details>
     </article>`;
   }
