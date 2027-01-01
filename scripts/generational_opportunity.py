@@ -383,8 +383,10 @@ def evaluate_vf(asset,v):
     guidance = v.get("guidance_revision_pct")
     adverse = v.get("structural_ok") is False or v.get("debt_crisis") is True or (numeric(guidance) and le(guidance,-5))
     if asset in CRYPTO:
+        adverse = adverse or v.get("crypto_risk_ok") is False
         risk_clear = logical_and(truth(v.get("structural_ok")),truth(v.get("crypto_risk_ok")))
     elif asset == ETF:
+        adverse = adverse or v.get("local_risk_ok") is False
         risk_clear = logical_and(truth(v.get("structural_ok")),truth(v.get("local_risk_ok")),
                                  truth(v.get("orders_profit_collection_ok")))
     else:
@@ -426,10 +428,11 @@ def score_parts(v):
         if now>0 and v.get("eps_positive_two_periods") is True:b2=15
         elif now<0 and numeric(prev) and prev<now:b2=7.5
         elif now==0 or now<0 and numeric(prev) or now>0 and type(v.get("eps_positive_two_periods")) is bool:b2=0
-    gap,fcf,demand=(truth(v.get(k)) for k in ("ai_gap_narrowed","ai_fcf_stable","ai_long_term_demand_ok"))
+    gap,stable,improved,demand=(truth(v.get(k)) for k in ("ai_gap_narrowed","ai_fcf_stable","ai_fcf_improved","ai_long_term_demand_ok"))
+    fcf=logical_or(stable,improved)
     if gap is None or fcf is None:
         b3=None
-    elif gap and fcf and demand is True:b3=10
+    elif gap and improved is True and demand is True:b3=10
     elif gap or fcf:b3=5
     else:b3=0
     half=logical_and(truth(v.get("ndx_above_ma20")),truth(v.get("ndx_no_new_low_10d")))
