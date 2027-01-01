@@ -19,40 +19,44 @@ title: 世代级机会监控
 #margin .go-sources { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.875rem; }
 #margin .go-section h2 { font-size:1.2rem; margin:0 0 10px; }
 #margin .go-table:focus { outline:2px solid var(--accent); }
+#margin .go-primary { border:0; padding:0; margin:4px 0 10px; font-size:1.5rem; }
+#margin .go-compact { margin-top:20px; padding-top:12px; }
+#margin .go-row { display:flex; align-items:baseline; gap:4px 14px; flex-wrap:wrap; padding:4px 0; }
+#margin .go-row strong { color:var(--accent); }
+#margin .go-section summary { color: var(--accent); }
+#margin .go-section details { margin-top:12px; }
 </style>
 <main id="margin" lang="zh-CN">
-  <div class="caption"><a href="{{ '/tools.html' | relative_url }}">工具集</a>　·　双周更新 / 新信号跟踪</div>
   <h1>世代级机会监控</h1>
   {% if d %}
-  <p class="caption">{{ d.updated | escape }} 更新 · {{ d.version | escape }}</p>
-  <h2>{{ d.priority.name | escape }}</h2>
-  <strong>{{ d.priority.status | escape }}</strong>
-  <p>{{ d.priority.reason | escape }}</p>
-  <small>价格观察日 {{ d.priority.date | escape }} · {{ d.priority.next | escape }}</small>
-  <p class="go-sources">{% for source in d.priority.sources %}<a href="{{ source.url | escape }}">{{ source.name | escape }}</a>{% endfor %}</p>
-  <section class="go-section">
-    <h2>整体市场</h2>
-    <p><strong>{{ d.market.stage | escape }}</strong> · {{ d.market.conclusion | escape }}</p>
-    <p>估值与出清 {{ d.market.a }}/{{ d.market.aMeasured }}　·　企稳与基本面 {{ d.market.b }}/{{ d.market.bMeasured }}</p>
-    <small>评分收盘日 {{ d.market_date | escape }} · B 严格口径 {{ d.market.strictB }}/{{ d.market.strictBMeasured }}</small>
-  </section>
-  <section class="go-section go-assets">
-    <h2>独立资产机会</h2>
+  <p class="caption">{{ d.updated | escape }} · {{ d.version | escape }}</p>
+  <div class="caption">当前优先机会</div>
+  <h2 class="go-primary">{{ d.priority.name | escape }}</h2>
+  <strong>{{ d.priority.status | split: ' · ' | last | escape }}</strong>
+  <p>{% if d.priority.brief and d.priority.brief_context == d.priority.reason %}{{ d.priority.brief | escape }}{% else %}{{ d.priority.reason | escape }}{% endif %}</p>
+  <small>观察日 {{ d.priority.date | escape }}</small>
+  <div class="go-section go-compact">
+    <p><strong>整体市场：</strong>{{ d.market.conclusion | escape }} <small>（{{ d.market_date | escape }}）</small></p>
+    <div class="caption">其他跟踪方向</div>
     {% for a in d.assets %}
-    {% if a.state != '待更新' %}
-    <article>
-      <div class="go-head"><strong>{{ a.name | escape }}</strong><span>{{ a.drawdown | escape }}</span><span>{{ a.state | escape }}</span></div>
-      <small>{{ a.date | escape }} · 首次信号 {{ a.first | escape }}</small>
-      <p>{{ a.reason | escape }}</p>
-    </article>
-    {% endif %}
+      {% if a.state != '待更新' and a.state != '观察' %}
+        {% unless d.priority.name contains a.code %}
+        <div class="go-row"><strong>{{ a.name | escape }}</strong><span>{{ a.drawdown | escape }}</span>{% if a.state == 'P2 / D1（历史）' or a.state == 'P2 / D2（历史）' %}<span>深跌观察</span>{% else %}<span>{{ a.state | escape }}</span>{% endif %}</div>
+        {% endunless %}
+      {% endif %}
     {% endfor %}
-    <details><summary>其他跟踪标的</summary>
-    {% for a in d.assets %}{% if a.state == '待更新' %}<article><strong>{{ a.name | escape }}</strong> · {{ a.state | escape }}<small> {{ a.date | escape }} 档案</small></article>{% endif %}{% endfor %}
-    </details>
-  </section>
-  <section class="go-section">
-    <h2>历史回测</h2>
+  </div>
+  <details class="go-section"><summary>详细判断与指标</summary>
+    <p><strong>{{ d.priority.status | escape }}</strong> · {{ d.priority.reason | escape }}</p>
+    <small>{{ d.priority.next | escape }}</small>
+    <p class="go-sources">{% for source in d.priority.sources %}<a href="{{ source.url | escape }}">{{ source.name | escape }}</a>{% endfor %}</p>
+    <p><strong>整体市场 {{ d.market.stage | escape }}（{{ d.market_date | escape }}）</strong> · 估值与出清 {{ d.market.a }}/{{ d.market.aMeasured }} · 企稳与基本面 {{ d.market.b }}/{{ d.market.bMeasured }}；B 严格口径 {{ d.market.strictB }}/{{ d.market.strictBMeasured }}</p>
+    <div class="go-assets">{% for a in d.assets %}
+    <article><div class="go-head"><strong>{{ a.name | escape }}</strong><span>{{ a.drawdown | escape }}</span><span>{{ a.state | escape }}</span></div><small>{{ a.date | escape }} · 首次信号 {{ a.first | escape }}</small><p>{{ a.reason | escape }}</p></article>
+    {% endfor %}</div>
+  </details>
+  <details class="go-section">
+    <summary>历史回测 · {{ d.backtest.waves.size }} 轮</summary>
     <p>{{ d.backtest.summary | escape }}</p>
     <small>{{ d.backtest.date | escape }} · {{ d.backtest.note | escape }}</small>
     <details><summary>历史信号与后续收益 · {{ d.backtest.waves.size }} 轮</summary>
@@ -63,10 +67,10 @@ title: 世代级机会监控
     <details><summary>不同规则对照</summary><div class="go-table" tabindex="0" role="region" aria-label="不同策略对照，可横向滚动"><table><thead><tr><th>规则</th><th>成熟样本</th><th>12月均收益</th><th>上涨数</th><th>平均 MAE</th><th>36月均收益</th></tr></thead><tbody>
       {% for s in d.backtest.strategies %}<tr><td>{{ s.strategy }}</td><td>{{ s.n }}</td><td>{{ s.return12 }}</td><td>{{ s.positive }}</td><td>{{ s.mae }}</td><td>{{ s.return36 }}</td></tr>{% endfor %}
       </tbody></table></div></details>
-  </section>
-  <section class="go-section"><h2>双周评分记录</h2><div class="go-table" tabindex="0" role="region" aria-label="双周评分记录"><table><thead><tr><th>观察日</th><th>收盘日</th><th>A</th><th>B</th><th>NDX 回撤</th><th>阶段</th></tr></thead><tbody>
+  </details>
+  <details class="go-section"><summary>双周评分记录</summary><div class="go-table" tabindex="0" role="region" aria-label="双周评分记录"><table><thead><tr><th>观察日</th><th>收盘日</th><th>A</th><th>B</th><th>NDX 回撤</th><th>阶段</th></tr></thead><tbody>
     {% for h in d.history %}<tr><td>{{ h.date }}</td><td>{{ h.close }}</td><td>{{ h.a }}</td><td>{{ h.b }}</td><td>{{ h.dd }}</td><td>{{ h.stage }}</td></tr>{% endfor %}
-  </tbody></table></div></section>
+  </tbody></table></div></details>
   <details class="go-section"><summary>信号口径与数据来源</summary>
     <p>P0-D / P0-R：早期回撤 / 修复；P0-V：估值初筛。P1 / P2：深度回撤 / 价格修复；D1 / D2：相对冻结高点的更深回撤。P3 / P4：趋势辅助。BUY-R-P：初步估值及基本面候选；BUY-R：估值和基本面确认。</p>
     <p>历史价格回放采用 FRED 日值；区分历史触发和新信号。</p>

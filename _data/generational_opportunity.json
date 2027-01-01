@@ -32,7 +32,9 @@
         "name": "HY OAS",
         "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
       }
-    ]
+    ],
+    "brief": "远期估值较 10 年均值低 27%，Q3 盈利同比 +53%。",
+    "brief_context": "12/15 同源远期 PE 16.86×，10 年均值 23.12×，折价 27.1%；Q3 混合盈利同比 +53.1%，96% 指数权重已披露。12/30 高收益信用利差 356bp。"
   },
   "assets": [
     {
