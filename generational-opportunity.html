@@ -34,7 +34,7 @@ title: 世代级机会监控
   <h2 class="go-primary">{{ d.priority.name | escape }}</h2>
   <strong>{{ d.priority.status | split: ' · ' | last | escape }}</strong>
   <p>{% if d.priority.brief and d.priority.brief_context == d.priority.reason %}{{ d.priority.brief | escape }}{% else %}{{ d.priority.reason | escape }}{% endif %}</p>
-  <small>观察日 {{ d.priority.date | escape }}</small>
+  <small>判断日 {{ d.priority.date | escape }}</small>
   <div class="go-section go-compact">
     <p><strong>整体市场：</strong>{{ d.market.conclusion | escape }} <small>（{{ d.market_date | escape }}）</small></p>
     <div class="caption">其他跟踪方向</div>
