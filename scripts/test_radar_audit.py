@@ -1,6 +1,6 @@
 """Independent expected endpoints from #5 A1. No local raw data needed."""
 from unittest import TestCase
-from radar_audit import check_archive, comparison
+from radar_audit import check_archive, comparison, rule_windows
 from radar_wafer import ID, DIRECT, candidate
 from radar_lifecycle import Engine, cutoff
 
@@ -18,7 +18,15 @@ class Boundaries(TestCase):
         self.assertEqual({k:(s[5:],t[5:],n) for k,s,t,n,_ in items},expected)
         self.assertEqual({k for k,*_,ok in items if not ok},
                          {'880734','880345','880351','880327','880347','880684'})
-        self.assertNotIn('880548',history['names'])
+        self.assertFalse(any(e['code']=='880548' for e in history['events']))
+
+    def test_same_dates_without_r5_do_not_match(self):
+        key=('880734','2026-06-04','2026-07-07')
+        w=dict(code=key[0],start=key[1],last=key[2])
+        stories=[dict(code=key[0],waves=[w,dict(w,basis='evidence'),dict(w,basis='r5',code='other')])]
+        self.assertNotIn(key,rule_windows(stories))
+        stories[0]['waves'].append(dict(w,basis='r5'))
+        self.assertIn(key,rule_windows(stories))
 
     def test_other_paths(self):
         h,_=check_archive()

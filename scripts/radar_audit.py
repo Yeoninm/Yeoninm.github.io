@@ -24,14 +24,28 @@ def require(ok):
         raise ValueError('audit source mismatch')
 
 
+def rule_windows(stories):
+    return {(w['code'],w['start'],w['last']) for s in stories for w in s['waves']
+            if w.get('basis')=='r5'}
+
+
+def check_source(folder,archive):
+    from radar_history import inputs,build
+    p,daily,names,lo,k=inputs(folder,'CN')
+    require(names.get('880548')=='商业航天' and len(p.columns)==401 and p['880548'].count()==300)
+    require(build('CN',p,daily,names,lo,k)==archive)
+    return {'pool':len(p.columns),'with_events':len({e['code'] for e in archive['events']}),
+            'space_bars':int(p['880548'].count()),'space_events':sum(e['code']=='880548' for e in archive['events'])}
+
+
 def check_archive():
     raw=(DATA/'radar-history-cn.json').read_bytes()
     notes=(DATA/'radar-narratives-cn.json').read_bytes()
     require(sha256(raw).hexdigest()==HISTORY and sha256(notes).hexdigest()==NARRATIVES)
     h=json.loads(raw)
     stories=json.loads(notes)['stories']
-    exact={(w.get('code',s['code']),w['start'],w['last']) for s in stories for w in s['waves']}
-    require(len(h['events'])==635 and h['size']==401 and '880548' not in h['names'])
+    exact=rule_windows(stories)
+    require(len(h['events'])==635 and h['size']==401)
     result=[]
     for e in h['events']:
         n=len(e['move'])
@@ -91,9 +105,13 @@ if __name__=='__main__':
     import argparse
     p=argparse.ArgumentParser()
     p.add_argument('--prices',type=Path)
+    p.add_argument('--inputs',type=Path)
     args=p.parse_args()
     history,rows=check_archive()
     print(len(history['events']),'events',len(rows),'screened',sum(r[-1] for r in rows),'previously exact')
+    if args.inputs:
+        from radar_replay import private
+        print(check_source(private(args.inputs),history))
     if args.prices:
         from radar_replay import private
         for row in paths(private(args.prices)):
