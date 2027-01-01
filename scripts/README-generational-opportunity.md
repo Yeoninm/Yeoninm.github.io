@@ -38,14 +38,14 @@ paper outcome 使用P1下一可得日收盘作为统一本金1的开始，各触
 - 个股F：ttm_operating_profit、ttm_fcf、ttm_operating_cash_flow、fcf_margin_improved_two_quarters、quarter_operating_profit_yoy_pct（同比≥-20）；guidance_revision_pct 若已知同比预期/指引下降≥5%就否决。正经营利润、正FCF或正经营现金流且两季FCF率改善。
 - 指数/ETF F：actual_eps_yoy_pct、actual_eps_same_basket；或 ntm_eps_4w_change_pct、eps_same_basket_horizon。指数的 mixed_disclosed_weight_pct≥90%、mixed_eps_yoy_pct>0、mixed_same_basket 可支持 BUY-R-P（不是完整实际盈利F；若已知严格F不满足不能升格）。无同资产数据不使用其它指数代理。
 - BTC/ETH：mvrv_30d_min≤1；sopr_7d_mean>1；spot_etf_exists=true 时 spot_etf_5d_net_flow>0；ETF确未成立时不套用ETF流量门槛。ETH还需 fee_revenue_30d_change_pct≥0、value_capture_ok=true。ETF/链上缺项不确认。
-- 风险：structural_ok、debt_crisis。美股 hy_oas_bp≥450且 hy_oas_20d_change_bp≥50 则禁止BUY-R；风险资料缺失，不能将其当安全。A股ETF local_risk_ok、orders_profit_collection_ok 同资产真实核查。Crypto crypto_risk_ok（杠杆、监管、流动性）。明确恶化统一否决。正式BUY-R需真V+F+风险已核，不要求价格层级。BUY-R-P为近完整指数财报证据的初步研究；P0-V不代表BUY-R。F缺失/价格跌不少，均不能自动交易。P0、P1、P2、BUY-R是否新进入由调用方对比原状态。
+- 风险：structural_ok、debt_crisis。美股 hy_oas_bp≥450且 hy_oas_20d_change_bp≥50 则禁止BUY-R；风险资料缺失，不能将其当安全。A股ETF local_risk_ok、orders_profit_collection_ok 同资产真实核查。Crypto crypto_risk_ok（杠杆、监管、流动性）。明确恶化统一否决（local_risk_ok=false 或 crypto_risk_ok=false 直接 veto；缺项仍为 unknown）。正式BUY-R需真V+F+风险已核，不要求价格层级。BUY-R-P为近完整指数财报证据的初步研究；P0-V不代表BUY-R。F缺失/价格跌不少，均不能自动交易。P0、P1、P2、BUY-R是否新进入由调用方对比原状态。
 
 ## v1 总体评分
 - A1 ndx_ath_drawdown_pct 20/30/40=5/10/15。这里是**全历史ATH**，与价格独立周期滚动高点不同，须上游核实完整历史。
 - A2 ndx_pe_percentile_10y、ndx_percentile_comparable、ndx_valuation_conflict：≤40=7.5、≤20=15。估值相对均值折价不能用于A2。
 - A3 hy_oas_60d_peak_bp：450/600=5/10；A4 vix_20d_peak：30/40=5/10。
 - B1 hy_oas_peak_fall_bp：50/100=5/10；信用重新扩张的复核仍由调用方按原规则审定，不添加未经冻结的定量档位。B2 eps_4w_change_pct、eps_previous_4w_change_pct、eps_positive_two_periods、eps_comparable：4周下调较前4周收窄7.5，4周上调且两期确认15。比较固定财务口径。
-- B3 ai_gap_narrowed、ai_fcf_stable、ai_long_term_demand_ok：两项改善且长期需求未坍塌10，其中一项5，均不改善0。缺关键证据N/A。B4 ndx_above_ma20、ndx_no_new_low_10d、ndx_above_ma50、ndx_breadth_50d_delta_20d_pp：MA20上、10日无新低5；MA50上、广度较20个交易日前上升≥10pp为10（两种路径）。B5 real_rate_noncrisis_easing、nfci_noncrisis_easing，其一2.5、两者5、均无0。
+- B3 ai_gap_narrowed、ai_fcf_stable、ai_fcf_improved、ai_long_term_demand_ok：缺口收窄且 FCF 独立确认改善、长期需求未坍塌才为10；缺口收窄或 FCF 企稳/改善为5（仅企稳绝不等于改善），均不改善0。缺关键证据N/A；未核验改善不计满分。B4 ndx_above_ma20、ndx_no_new_low_10d、ndx_above_ma50、ndx_breadth_50d_delta_20d_pp：MA20上、10日无新低5；MA50上、广度较20个交易日前上升≥10pp为10（两种路径）。B5 real_rate_noncrisis_easing、nfci_noncrisis_easing，其一2.5、两者5、均无0。
 - 各50分，缺项不重加权，输出已测分、可测满分、覆盖率和完整上下限。A≥20 L1、A≥30 L2；L3 A≥30/B≥25、A1≥10、A2≥7.5、双方覆盖≥80%、long_term_economics_ok=true。L4 A≥40/B≥35/A2=15且上次有效L4候选相隔至少5个交易日（上游提供经确认的 prior_l4_confirmation_sessions，不可以仅凭任意日期推断）。先前阶段或未来数据不能补足缺项。代理评分另列，不认定正式 L3/L4。
 
 ## 复算公开价格（已完成移植校验，不是新的阈值研究）
