@@ -6,11 +6,11 @@ title: 市场杠杆监控
 <link rel="stylesheet" href="{{ '/assets/css/tools.css' | relative_url }}">
 {% include profile-links.html %}
 
-{% assign rows = site.data.margin_history %}
+{% assign rows = site.data.margin_history | concat: site.data.margin_updates %}
 {% assign first_day = rows | first | first | replace: "-", "." %}
 {% assign last_day = rows | last | first | replace: "-", "." %}
 <main id="margin" lang="zh-CN">
-  <div class="caption"><a href="{{ '/tools.html' | relative_url }}">工具集</a>　·　历史回放</div>
+  <div class="caption"><a href="{{ '/tools.html' | relative_url }}">工具集</a>　·　交易日更新</div>
   <h1>市场杠杆监控</h1>
   <div class="caption">沪深两市 · {{ first_day }} 至 {{ last_day }}</div>
   <noscript>请启用 JavaScript 回看每日数据。</noscript>
@@ -36,12 +36,13 @@ title: 市场杠杆监控
     <p class="caption" id="phase"></p>
   </section>
   <div class="sources">
-    <a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noopener noreferrer">查看最新两融数据</a>
+    <a href="https://data.10jqka.com.cn/market/rzrq/">分市场两融数据</a>
     <a href="{{ '/a-share-daily.html' | relative_url }}#trading-days">历史收盘研判</a>
   </div>
   <details>
     <summary>数据口径</summary>
-    <p>历史快照来自 ashare-daily-series.csv。2026 年 9 月 29 日及以前为东方财富存档，此后为同花顺分市场表。只取指数和两项余额齐全的 {{ rows.size }} 个交易日。拖动滑杆查看当日数值。</p>
+    <p>按交易日对齐上证收盘与沪深两市余额，共 {{ rows.size }} 个交易日。两融数据通常晚一个交易日公布，沪深两市均披露后再更新。</p>
+    <p>历史数据来自东方财富和同花顺。自 2026 年 11 月 20 日起，按沪深交易所披露数据及公开行情汇总，以两市合计为准，不含北交所。</p>
     <p>三条曲线各自以区间首日为基准。上证指数以点计，两项余额以亿元计。价融关系比较当日与五个交易日前的上证收盘及融资余额。</p>
   </details>
 </main>
