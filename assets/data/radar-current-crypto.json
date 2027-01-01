@@ -21,6 +21,68 @@
       "change": null,
       "issuedAt": "2026-12-31T07:24:57+00:00",
       "validUntil": "2027-01-01T00:00:00+00:00"
+    },
+    {
+      "asOf": "2027-01-01T12:57:46+00:00",
+      "issuedAt": "2027-01-01T14:45:01+00:00",
+      "validUntil": "2027-01-01T20:00:00+00:00",
+      "context": "1/1 12:57 UTC 现货滚动24小时：BTC -3.17%，STRK -0.21%、ZEC -3.08%、DASH -6.22%，分化加深。",
+      "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677",
+      "method": "manual/1",
+      "status": "verified",
+      "core": [
+        {
+          "id": "crypto-privacy",
+          "name": "隐私 / 抗量子安全",
+          "stage": "分化",
+          "why": "12/30 UTC ZEC、STRK、DASH、ZAMA 同向爆发；12/31 STRK +4.96%、ZEC +3.88% 对比 BTC -1.23%，1/1 滚动相对强度收缩。",
+          "link": "https://data-api.binance.vision/api/v3/klines?symbol=STRKUSDT&interval=1d&endTime=1798761599999&limit=22",
+          "first": "2026-12-31T07:23:10+00:00",
+          "record": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677",
+          "burst": "2026-12-30",
+          "days": 3,
+          "lag": 1,
+          "alertedAt": null,
+          "representatives": [
+            {
+              "name": "Zcash（ZEC）",
+              "role": "产业核心",
+              "link": "https://forum.zcashcommunity.com/t/frost-on-zcash-stop-new-deployments-and-move-funds-out-of-frost-multisigs-updated/60479"
+            },
+            {
+              "name": "Starknet（STRK）",
+              "role": "资金龙头",
+              "link": "https://starknet.io/L1/blog/inside-starknet-l1-a-post-quantum-settlement-layer-for-blockchains"
+            },
+            {
+              "name": "ZAMA",
+              "role": "产业核心",
+              "link": "https://data-api.binance.vision/api/v3/klines?symbol=ZAMAUSDT&interval=1d&endTime=1798761599999&limit=22"
+            }
+          ],
+          "review": {
+            "at": "2027-01-01T14:45:01+00:00",
+            "method": "人工研判 v1",
+            "outlook": "短线分化，优先检查下一UTC收盘是否转为退潮。",
+            "window": [
+              "2027-01-02",
+              "2027-01-03",
+              "2027-01-04",
+              "2027-01-05",
+              "2027-01-06"
+            ],
+            "result": null,
+            "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677"
+          }
+        }
+      ],
+      "watch": [],
+      "change": {
+        "from": "2026-12-31T07:24:57+00:00",
+        "type": "分化",
+        "fact": "由隐私币扩展为隐私/抗量子，最新ZEC相对BTC优势缩小，DASH弱于BTC。",
+        "link": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677"
+      }
     }
   ]
 }
