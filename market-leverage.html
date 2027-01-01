@@ -1,0 +1,49 @@
+---
+layout: default
+title: 市场杠杆监控
+---
+<link rel="stylesheet" href="{{ '/assets/css/home-links.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/tools.css' | relative_url }}">
+{% include profile-links.html %}
+
+{% assign rows = site.data.margin_history %}
+{% assign first_day = rows | first | first | replace: "-", "." %}
+{% assign last_day = rows | last | first | replace: "-", "." %}
+<main id="margin" lang="zh-CN">
+  <div class="caption"><a href="{{ '/tools.html' | relative_url }}">工具集</a>　·　历史回放</div>
+  <h1>市场杠杆监控</h1>
+  <div class="caption">沪深两市 · {{ first_day }} 至 {{ last_day }}</div>
+  <noscript>请启用 JavaScript 回看每日数据。</noscript>
+  <section id="plot" aria-label="沪深两市历史数据">
+    <div class="plot-head">
+      <strong id="date">{{ last_day }}</strong>
+      <div class="bar" role="group" aria-label="选择交易日范围">
+        <button type="button" data-span="20" aria-pressed="false">20 日</button>
+        <button type="button" data-span="60" aria-pressed="true">60 日</button>
+        <button type="button" data-span="120" aria-pressed="false">120 日</button>
+        <button type="button" data-span="{{ rows.size }}" aria-pressed="false">全部</button>
+      </div>
+    </div>
+    <div id="stats">
+      <div><small>上证指数 · 点</small><b></b></div>
+      <div><small>融资 · 亿元</small><b></b></div>
+      <div><small>两融 · 亿元</small><b></b></div>
+    </div>
+    <div class="legend"><span>上证指数</span><span>融资余额</span><span>两融余额</span></div>
+    <svg id="chart" viewBox="0 0 680 260" preserveAspectRatio="none" role="img" aria-label="上证与沪深融资、两融余额的区间变化"></svg>
+    <div class="bounds"><span id="start"></span><span>较区间首日变化</span><span>{{ last_day }}</span></div>
+    <input type="range" id="day" min="0" max="{{ rows.size | minus: 1 }}" value="{{ rows.size | minus: 1 }}" aria-label="逐日回看">
+    <p class="caption" id="phase"></p>
+  </section>
+  <div class="sources">
+    <a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noopener noreferrer">查看最新两融数据</a>
+    <a href="{{ '/a-share-daily.html' | relative_url }}#trading-days">历史收盘研判</a>
+  </div>
+  <details>
+    <summary>数据口径</summary>
+    <p>历史快照来自 ashare-daily-series.csv。2026 年 9 月 29 日及以前为东方财富存档，此后为同花顺分市场表。只取指数和两项余额齐全的 {{ rows.size }} 个交易日。拖动滑杆查看当日数值。</p>
+    <p>三条曲线各自以区间首日为基准。上证指数以点计，两项余额以亿元计。价融关系比较当日与五个交易日前的上证收盘及融资余额。</p>
+  </details>
+</main>
+<script type="application/json" id="history-data">{{ rows | jsonify }}</script>
+<script src="{{ '/assets/js/market-leverage.js' | relative_url }}" defer></script>

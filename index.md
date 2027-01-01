@@ -7,10 +7,6 @@ layout: default
 
 {% include profile-links.html %}
 
-### [市场主线雷达](market-radar.html)
-
-<font size="1">A 股、美股与 Crypto · 主线判断与市场证据</font>
-
 <details class="year-archive home-archive" id="year-2026" open markdown="1">
 <summary>2026 年</summary>
 

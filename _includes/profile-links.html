@@ -2,6 +2,7 @@
   <nav class="section-links" aria-label="内容导航">
     <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>文章</a>
     <a href="{{ '/thoughts.html' | relative_url }}"{% if page.url contains 'thoughts' %} aria-current="page"{% endif %}>随想</a>
+    <a href="{{ '/tools.html' | relative_url }}"{% if page.url == '/tools.html' or page.url == '/market-leverage.html' %} aria-current="page"{% endif %}>工具集</a>
   </nav>
   <nav class="social-links" aria-label="关于我与社交主页">
     <a href="{{ '/about.html' | relative_url }}" aria-label="关于我" title="关于我"{% if page.url contains 'about' %} aria-current="page"{% endif %}>

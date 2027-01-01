@@ -32,12 +32,12 @@
       apply(preference);
     });
     heading.appendChild(button);
-    if (heading.querySelector('a') && window.location.pathname !== '/' && window.location.pathname !== '/index.html' && window.location.pathname !== '/thoughts.html') {
+    if (heading.querySelector('a') && !document.querySelector('.home-links')) {
       heading.classList.add('site-heading');
       var navigation = document.createElement('nav');
       navigation.className = 'article-navigation';
       navigation.setAttribute('aria-label', '栏目导航');
-      navigation.innerHTML = '<a href="/">文章</a><span aria-hidden="true">·</span><a href="/thoughts.html">随想</a>';
+      navigation.innerHTML = '<a href="/">文章</a><span aria-hidden="true">·</span><a href="/thoughts.html">随想</a><span aria-hidden="true">·</span><a href="/tools.html">工具集</a>';
       heading.appendChild(navigation);
     }
     apply(root.dataset.theme);
