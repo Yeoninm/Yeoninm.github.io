@@ -17,9 +17,15 @@ def good(end):
     proof=dict(row=row,id=row['id'],source=SOURCE,basis='same-board-close',fields=fields,bars=bars,
                detail_day=end,chart_end=end,up=6,down=4)
     stock={key:{'to':end,'from':start} for key,start in [('day',None),('5day',ds[-6]),('month','2026-11-30')]}
+    base=dict(date=end,code='000001',name='synthetic',available_at=clock,source_time=end+'T15:00:00+08:00')
+    for k,period in stock.items():
+        entry=dict(base,period=k,provider_rank=1,ret=1.)
+        entry['from']=period['from']
+        period.update(rows=[entry],kind=k,ranked_page_size=1)
+    proof['leader_ids']=[base['code']]
     doc=dict(schema=1,date=end,checked_at=clock,rank_index={'fixture':1},scored_count=1,stock=stock,
-             top=[deepcopy(row)],source=SOURCE,leaders=[dict(id='fixture',name='example',stocks=['fixture'],status='ok')])
-    return doc,{'fixture':proof}
+             top=[deepcopy(row)],source=SOURCE,leaders=[dict(id='fixture',name='example',stocks=[dict(base,board_id='fixture',r1=1.)],status='ok')])
+    return doc,{'fixture':proof,'stock_ids':{k:[base['code']] for k in stock}}
 
 
 class V1(TestCase):
@@ -82,6 +88,26 @@ class V1(TestCase):
         self.assertEqual(interval_count('2026-11-30','2026-12-30'),22)
         self.new['stock']['5day']['from']=self.new['stock']['month']['from']
         self.assertEqual(self.run_check()['reason'],'stock-five')
+
+    def test_stale_rows_or_wrong_window(self):
+        self.new['stock']['day']['from']='2026-11-30'
+        self.assertEqual(self.run_check()['reason'],'stock-day')
+        self.new['stock']['day']['from']=None
+        stock=self.new['leaders'][0]
+        ok=stock['stocks']
+        for bad in [[dict(date='2026-12-30')],[],ok+ok,[dict(ok[0],board_id='other')]]:
+            stock['stocks']=bad
+            self.assertEqual(self.run_check()['status'],'hold')
+        stock['stocks']=ok
+        for group in [ok]+[v['rows'] for v in self.new['stock'].values()]:
+            row=group[0]
+            for field,value in [('date','2026-12-30'),('code','999999'),('name',''),
+                                ('source_time','2026-12-30T15:00:00+08:00'),
+                                ('available_at','2026-12-31T18:00:01+08:00')]:
+                group[0]=dict(row,**{field:value})
+                self.assertEqual(self.run_check()['status'],'hold')
+            group[0]=row
+        self.assertEqual(self.run_check()['status'],'verified-shadow')
 
     def test_detail_mismatch(self):
         self.new['leaders'][0]['status']='unavailable'

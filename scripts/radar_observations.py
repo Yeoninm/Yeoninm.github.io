@@ -165,9 +165,19 @@ def confirm(raw,dt,price):
     require(len(values)==1 and abs(values[0]/pos(price)-1)<.01)
 
 
-def crypto(kind,at,read):
+def rolling_quality(row,btc,available,decision):
+    # A +/-60 s neighbourhood is a diagnostic only. Exact endpoints are mandatory for evidence.
+    if not ms(row['closeTime'])<=available<=decision:
+        return 'future'
+    if row['closeTime']!=btc['closeTime'] or row['openTime']!=btc['openTime']:
+        return 'mismatch'
+    return 'aligned'
+
+
+def crypto(kind,at,read,received=None):
     require(len(set(SYMBOLS))==len(SYMBOLS))
     quotes={}
+    rejected={}
     if kind=='crypto-day':
         end=at.astimezone(UTC).replace(hour=0,minute=0,second=0,microsecond=0)
         begin=end-timedelta(days=1)
@@ -190,9 +200,14 @@ def crypto(kind,at,read):
         b=pairs['BTC']
         begin,end=ms(b['openTime']),ms(b['closeTime'])
         require(end-begin==timedelta(days=1) and timedelta(0)<=at-end<=timedelta(hours=1))
+        available=received if received is not None else at
+        require(rolling_quality(b,b,available,at)=='aligned')
         for key,r in pairs.items():
-            if (abs(b['closeTime']-r['closeTime'])>60000 or r['closeTime']-r['openTime']!=DAY
-                    or not 1e6<=float(r['quoteVolume'])<math.inf or r['count']<100):
+            quality=rolling_quality(r,b,available,at)
+            if quality!='aligned':
+                rejected[quality]=rejected.get(quality,0)+1
+                continue
+            if not 1e6<=float(r['quoteVolume'])<math.inf or r['count']<100:
                 continue
             quotes[key]=100*(pos(r['lastPrice'])/pos(r['openPrice'])-1)
         for name,t,value in [('start',b['openTime'],b['openPrice']),('roll',b['closeTime'],b['lastPrice'])]:
@@ -200,9 +215,14 @@ def crypto(kind,at,read):
         scanned=len(pairs)
     index=quotes.pop('BTC')
     coverage=sum(x in quotes for x in SYMBOLS[1:])
+    # Keep sparse exact matches for diagnostics only. Never rank the near-time population.
+    if coverage<10 and kind=='crypto-rolling':
+        return begin,end,dict(market='CRYPTO',universe=scanned,covered=len(quotes)+1,mapped=coverage,
+                              excluded=rejected,benchmark='BTCUSDT',benchmark_change=round(index,4),
+                              status='insufficient-alignment',candidates=[])
     require(coverage>=10)
     return begin,end,dict(market='CRYPTO',universe=scanned,covered=len(quotes)+1,mapped=coverage,
-                          basket_total=len(SYMBOLS)-1,benchmark='BTCUSDT',benchmark_change=round(index,4),
+                          excluded=rejected,basket_total=len(SYMBOLS)-1,benchmark='BTCUSDT',benchmark_change=round(index,4),
                           baskets=len(GROUPS),**evidence(GROUPS,quotes,index))
 
 
@@ -222,7 +242,8 @@ def observe(folder,kind,at):
         start,end,data=us(folder,at,read)
         origin=['State Street','Tencent']
     else:
-        start,end,data=crypto(kind,at,read)
+        received=datetime.fromtimestamp((folder/'roll.json').stat().st_mtime,UTC) if kind=='crypto-rolling' else None
+        start,end,data=crypto(kind,at,read,received)
         origin=['Binance spot','Gate spot']
     require(start<end<=at)
     digest=sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
@@ -296,6 +317,8 @@ def save(directory,obs):
     """One writer per observation kind. Only the first reading per completed period is accepted."""
     from fcntl import flock, LOCK_EX
     require(obs['kind'] in KINDS)
+    if obs.get('status')=='insufficient-alignment':
+        return 'hold-alignment'
     base=directory/obs['kind']
     base.mkdir(mode=0o700,parents=True,exist_ok=True)
     with (base/'.lock').open('a') as lock:
@@ -332,5 +355,5 @@ if __name__=='__main__':
     outcome=save(opts.state,record)
     print(opts.kind,record['period_end'],outcome,record['covered'],'/',record['universe'],
           'for review',len(record['candidates']))
-    if outcome=='revision-review':
+    if outcome in ('revision-review','hold-alignment'):
         raise SystemExit(2)

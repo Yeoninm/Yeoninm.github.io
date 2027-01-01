@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from math import isfinite
 from pathlib import Path
 
@@ -110,6 +111,26 @@ def certify(row,proof,dates,decision):
         require(abs(derived-row[key])<=tolerance and abs(meta['value']-row[key])<=tolerance,key+'-value')
 
 
+def validate_rows(rows,ids,end,checked,period=None,board=None):
+    """Require a separately captured ordered ID list and row clocks, never a copied page date."""
+    require(isinstance(rows,list) and rows and isinstance(ids,list) and len(rows)==len(ids),'stock-count')
+    require(len(set(ids))==len(ids),'stock-duplicate')
+    previous=0
+    for code,row in zip(ids,rows):
+        require(isinstance(row,dict) and isinstance(code,str) and re.fullmatch(r'[0-9]{6}',code)
+                and row['code']==code and isinstance(row['name'],str) and row['name'].strip(),'stock-id')
+        require(row['date']==end and close('CN',end)<=stamp(row['source_time'])
+                <=stamp(row['available_at'])<=checked,'stock-clock')
+        if board is not None:
+            require(row['board_id']==board and finite(row['r1']),'leader-board')
+        else:
+            rank=row['provider_rank']
+            require(row['period']==period['kind'] and row['from']==period['from']
+                    and type(rank) is int and previous<rank<=period['ranked_page_size']
+                    and finite(row['ret']),'stock-period')
+            previous=rank
+
+
 def inspect(old,candidate,evidence,decision_at):
     """Entire scored universe required. Never authorize a partial or post a snapshot."""
     audit={}
@@ -146,14 +167,20 @@ def inspect(old,candidate,evidence,decision_at):
         for v in candidate['leaders']:
             require(v['id'] in pool and v.get('stocks') and v.get('status')=='ok' and
                     evidence[v['id']]['detail_day']==ds,'leader-detail')
+            validate_rows(v['stocks'],evidence[v['id']]['leader_ids'],ds,stamp(candidate['checked_at']),board=v['id'])
         for key in ('day','5day','month'):
             period=candidate['stock'][key]
             require(period['to']==ds,'stock-end')
-            if key=='5day':
+            if key=='day':
+                require(period['from'] is None,'stock-day')
+            elif key=='5day':
                 require(interval_count(period['from'],ds)==5,'stock-five')
             elif key=='month':
                 audit['month_intervals']=interval_count(period['from'],ds)
                 require(audit['month_intervals']>0,'stock-month')
+            require(type(period['ranked_page_size']) is int and period['ranked_page_size']>=len(period['rows'])
+                    and period['kind']==key,'stock-list')
+            validate_rows(period['rows'],evidence['stock_ids'][key],ds,stamp(candidate['checked_at']),period=period)
         require(abs(len(pool)/old['scored_count']-1)<=.1,'coverage-review')
         return dict(status='verified-shadow',publish=False,audit=audit)
     except (ValueError,KeyError,TypeError,IndexError,AttributeError,ArithmeticError) as exc:

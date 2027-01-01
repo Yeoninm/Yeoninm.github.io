@@ -4,7 +4,7 @@
 
 线上使用 Limin’Log 的默认模板。当前主线、历史观察、候选回放与 V1 公开快照独立读取。V1 榜单仅作折叠证据。5 日和 20 日涨幅沿用提供方口径，存在交易日缺口。快照日期或结构无法核对时显示错误。没有数据时不从研究报告填值。
 
-Dot 继续按 main 的 V1 方法维护唯一的每日文件。当前判断与历史展示按已授权的版本单独发布，不替换日更脚本。每次启动、续接、交接前后检查 [总入口](https://github.com/Yeoninm/Yeoninm.github.io/issues/1)、[工程](https://github.com/Yeoninm/Yeoninm.github.io/issues/2)、[运行](https://github.com/Yeoninm/Yeoninm.github.io/issues/3)、[研究](https://github.com/Yeoninm/Yeoninm.github.io/issues/4) 及最新评论。只在 #2 记录认领、阻塞和验收状态变化。私有数据和报告留在仓库外。
+Dot 按 main 的 V1 方法维护每日快照，并独占美股和 Crypto 的 current 数据更新。#2 不写这三份生产数据。[独立审计](https://github.com/Yeoninm/Yeoninm.github.io/issues/5) 的缺陷由 Dot 转交工程。当前判断与历史展示按已授权的版本单独发布，不替换日更脚本。每次启动、续接、交接前后检查 [总入口](https://github.com/Yeoninm/Yeoninm.github.io/issues/1)、[工程](https://github.com/Yeoninm/Yeoninm.github.io/issues/2)、[运行](https://github.com/Yeoninm/Yeoninm.github.io/issues/3)、[研究](https://github.com/Yeoninm/Yeoninm.github.io/issues/4) 及最新评论。只在 #2 记录认领、阻塞和验收状态变化。私有数据和报告留在仓库外。
 
 ## 本地影子运行
 
@@ -246,6 +246,65 @@ python3 -B -m unittest discover -s scripts -p test_radar_observations.py
 ```
 
 - 美股按[交易所日历和提前收市安排](https://ir.theice.com/press/news-details/2024/NYSE-Group-Announces-2025-2026-and-2027-Holiday-and-Early-Closings-Calendar/default.aspx)确定最近完整纽约收盘。用 [SPY 公开持仓](https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx)与[11 只行业基金](https://www.ssga.com/us/en/intermediary/capabilities/equities/sector-investing/select-sector-etfs)股票逐项交叉。日期须一致且在含观察日的最近三个交易日内。使用[腾讯行情](https://qt.gtimg.cn/q=usSPY)收盘与昨收，校验时间、最高最低、显示精度及 SPY 日线。仅是标普大盘股截面，不代表全部美股。持仓发布日期与实际抓取分开，不倒填历史成分。
-- 加密资产按 [Binance 现货](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints)的 USDT 交易对扫描滚动 24 小时。剔除与 BTC 截止差超过一分钟及窗口不符的数据。完整 UTC 日单独读取 BTC 与预先列明的 53 个公开资产样本，检查 7 根连续日线，只比较相邻已收盘日。两类均需成交额至少 100 万 USDT、成交至少 100 笔。用 [Gate](https://www.gate.com/docs/developers/apiv4/en/spot/) 现货 BTC 独立核对两个端点，滚动取端点前最后一根已完成分钟线，差异达到 1% 则保留旧记录。10 组研究分类固定在 GROUPS 中，只看已映射样本，未映射的交易对不参与主题判断。未使用账户或自选信息。
+- 加密资产按 [Binance 现货](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints)的 USDT 交易对扫描滚动 24 小时。逐币核对开始和结束时间与 BTC 完全相同，窗尾不晚于原始文件落盘，落盘不晚于决策。旧缓存落盘时间仅供排错，复制后的时间不能证明原始到达。错窗只计诊断，固定分类中同窗少于 10 种则 hold-alignment，退出码 2，不落候选。完整 UTC 日单独读取 BTC 与预先列明的 53 个公开资产样本，检查 7 根连续日线，只比较相邻已收盘日。两类均需成交额至少 100 万 USDT、成交至少 100 笔。用 [Gate](https://www.gate.com/docs/developers/apiv4/en/spot/) 现货 BTC 独立核对两个端点，滚动取端点前最后一根已完成分钟线，差异达到 1% 则保留旧记录。10 组研究分类固定在 GROUPS 中，只看已映射样本，未映射的交易对不参与主题判断。未使用账户或自选信息。
 - 观察筛选仅供影子试验。每组至少 2 个、覆盖至少 80%，涨跌中位数为正且跑赢同窗基准至少 1 个百分点，至少三分之二成分跑赢基准。仅生成候选和广度等摘要，不生成当前判断。少于阈值或资料空缺均不能推断市场没有主线。无预估寿命、真实提醒或历史召回率结论。未接盘前数据，也不自动更新首屏。后续需更多时点和完整分类检验。
 - 每类独立留存 observation/1、period_start、period_end、available_at、source_revision、evidence_digest、覆盖与候选。以采集后核验时间保守记录可用时间。相同时点相同证据不刷新时间，有差异需复核。新窗口只标相邻、缺口或重叠，不能据此确认主线。当前人工判断契约不放宽。原始缓存只存私有目录，远端内容可变，复核需保存对应版本。现阶段不启动海外后台任务，不发送消息。
+
+### L9 影子交接
+
+[实现单](https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283242354) 与 [G5 v1 假设](https://github.com/Yeoninm/Yeoninm.github.io/issues/4#issuecomment-8283307215)。仅在独立开发分支验证。线上 L8、原 FWD-01、Dot 的报价和实际提醒仍各自独立。展示、事件、采集、正式通知分开验收。
+
+#### 日线与回放
+
+指定仓库外的私有 LAB，使用前文 L3 冻结输入、pandas 和 Python 3.9+。回放目录按实验版本隔离。保留原始输入和 SQLite，禁止将产物、私有回测、名单或缓存提交到仓库。
+
+```sh
+python3 -B -m unittest discover -s scripts
+for market in CN US CRYPTO
+do
+  for mode in shadow replay
+  do
+    python3 -B scripts/radar_replay.py --market "$market" --mode "$mode" --fixture "$LAB/inputs" --out "$LAB/life"
+  done
+done
+python3 -B scripts/radar_preview.py --out "$LAB/life"
+```
+
+- 逐市场核对两种模式打印的完整事件摘要。preview.html 在本机直接打开，禁用网络资源，所有日期均为回放。冻结测试使用 401 个板块、49 个行业组合、11 种资产，按固定顺序合成组，模拟收盘后 1 秒可见、2 秒判定。前两组缺逐日成交额。用途限于排错。现有观察源的 401 个板块、11 个行业、53 个分类资产与此不同，也不能代表全市场和当时成分。
+- 自备独立时点流可将 --fixture 替换为 --frames "$LAB/frames.jsonl" --scope "版本化样本名称"。每行一个交易日，按市场和收盘时钟分库存放。市场为 CN、US、CRYPTO，clock 分别为 close、close、utc-day。session 为交易所本地日或 UTC 日，source_time 等于该期收盘，available_at 为最后一项数据到达，decided_at 为判定。都需含时区，按上述顺序单调，延迟满一天即拒绝。delivered_at 只能空，真实送达需另有通知凭证。交易日历未知时停止。
+- data_version、pool_size、prices、turnover、updates 必填。价格和成交额按稳定主体 ID 映射，提供方需先锁定可见口径与交易状态。多源合并提供逐主体 quote_clocks，每项含 source_time 与 available_at。只有全表共用一个收盘时点的批次才可省略。缺成交额用空对象，缺全期行情必须显式附 missing 原因并留空两表。blocked 列出当期封板、停牌等无法模拟成交的主体。报价覆盖不完整时停算同窗基准，不能用剩余样本代替全池。
+- updates 为当时已知的产业新增或版本更新，含 id、name、aliases、version、members、evidence、source_time、available_at 和可选 catalyst（support 或 denied）。同一主体不能用多个证券代码凑数。复用同一 ID 的别名与冷却。成分变动重新预热，确认时锁定退出成分和前 20 期成交额中位数最高的三家。原始逐主体价格与成交额保留在日志 raw，event 存指纹和派生值。重读旧记录校验一致，修订冲突整批回滚。重复导入同一批次幂等。原始来源的真实性和当时成员仍需独立取证。
+- radar.life/1 保存首次观察、早提醒、确认、增强、分化、撤退预警、明确退出、重启及未满足条件。席位仅影响展示。G4 快慢通道各用 5/20、60/120 期，短窗前一成、两窗超额为正、广度至少六成且不少于五主体。QQ 确认，FFF 单列对照。X1 两票预警，连续两期退出，严重破坏直接退出。缺测清连续计数并保留状态。无成交额或缺领先组时退出无法完整评估。
+- radar.replay/1 由已提交日志生成。比较价格加速、扩散与放量同时成立的 E1、去掉放量的 PD、R5 和 G4 首次达标。每市场每日 1/2/3 席，全池与共同可评子集分列，前 5 期冷却。爆发锚只事后计算，前 1–5 期一对一匹配，未走完 t+8 及缺资料单列，锚的五个机会都成熟后才算漏报。未确认与未提前命中分别记录。错误、空席和静默期不删除。
+- outcomes 只在引擎之后运行。确认后同一入场对比 X1 与 FFF，保留被挤出波次。按下一可得且未标记受阻的收盘价模拟，缺实际停牌或封板信息只作代理，不能证明实际成交。等权逐日再平衡。单边成本假设 0、10、30 基点，仅扣入场和离场，20 期内退出后持现金。另存 5/10/20 期收益、超额、最大回撤、最大不利变动、峰值回吐、退出后收益、5 期内重启。无法成交或观察不足留空。
+- 已看样本不能裁决策略优劣。首个完整时点月起连续 6 个月前推，留至少 21 期隔离并排除未成熟标签。后续由 #4 做同预算逐月配对、误报最不利界、独立盲标及置信界。真实命中率、剩余寿命、改进结论均待验证。
+
+#### A1 历史边界核对
+
+[A1 固定诊断](https://github.com/Yeoninm/Yeoninm.github.io/issues/5#issuecomment-8283624691) 锁定 516d247f 的两份派生文件。以原始代码、第一日和最后一日对账，汇总 635 段中持续至少 20 日、涨幅至少 10%、超额至少 10 个百分点的区间。在开发分支展示全部匹配段，另列同一工业气体板块其他波次和粮食概念。原 16 主题放入折叠的同期观察。报道、行业节点、规则交易日与实际提醒独立。旧筛选只供诊断，不加入 G5。
+
+```sh
+python3 -B scripts/radar_audit.py
+python3 -B scripts/radar_audit.py --prices "$LAB/audit"
+python3 -B scripts/radar_preview.py --out "$LAB/life" --prices "$LAB/audit" --wafer "$LAB/wafer.json"
+```
+
+后两条可选，价格缓存与硅片记录可独立省略。无独立缓存不画外部价格曲线。以下缓存以日线列摘要校验，数据更新后保留原版本，不能放宽摘要。
+
+- 使用[腾讯前复权日线](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh688146,day,2026-03-02,2026-09-30,200,qfq)，同参替换为 sh688549 和 sh000300，依次存为 sh688146.json、sh688549.json、sh000300.json。依据[中船特气问答](https://dataclouds.cninfo.com.cn/shgonggao/investor/2026/20260423/e49327a7ae3b4b1fab617334827c404e.PDF)、[中巨芯披露](https://static.cninfo.com.cn/finalpage/2026-06-09/1225358583.PDF)及[复牌公告](https://static.cninfo.com.cn/finalpage/2026-06-26/1225388710.PDF)分别从披露后交易日取证，双股等权于停牌前后分开，不填价。双股与单股仅作事后对照。9 月业绩会仅为产业节点。
+- [中证商业航天资料](https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/932720factsheet.pdf)核对发布日期。[中证 932720](https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=932720&startDate=20261026&endDate=20261230)保存为 space-csi.json，[沪深 300](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000300,day,2026-10-26,2026-12-30,68,)保存为 space-sh000300.json。不得将发布前回溯值当成当时已有指数，也不能用航空或卫星导航替换商业航天。
+
+#### 半导体硅片涨价
+
+[候选定义及公开出处](https://github.com/Yeoninm/Yeoninm.github.io/issues/4#issuecomment-8283440029)。用 radar_wafer.candidate(available_at, records) 生成独立 CN_SEMI_WAFER_PRICE 更新对象，写入私有观察池，可放到次个可见交易日的 updates。2027 年 1 月 1 日是人工研究登记。三家直接主体为立昂微、西安奕材和沪硅产业。光伏、设备、存储和间接持股不占该组席位。当前契约仅观察。
+
+- contracts、operations、earnings 各为列表，空列表表示暂无可核实指标。每条记录保留 issuer、metric、value、unit、basis、period_start、period_end、revision、url、source_kind、status。事件时间 event_at、披露时间 disclosed_at 与实际到达 available_at 分开。仅知日期时改用 event_on 和 disclosed_on，保守按上海当日结束后可用。实际到达不可倒填。优先交易所与公司披露。
+- 长协与 ASP 按尺寸、掺杂和产品分开，谈判、签署和生效分开，生效需 effective_at。产能、利用率、出货、扩张计划不混算。利润只接受单季度扣非归母值，同环比须同口径，累计报表先核实可差分才可入库。媒体预期不作为实际兑现。示例字段见 test_radar_audit.py。
+
+#### 依赖及运行边界
+
+V1 的候选证据增加独立采集的 stock_ids.day、5day、month 和各板块 leader_ids 有序列表。榜单需 kind、ranked_page_size、rows，日榜 from 为空。每行需 code、name、date、source_time、available_at。榜单另有 period、from、provider_rank、ret，代表股需 board_id、r1。缺任一真实证据保留旧值，所有结果仍为 publish=false。旧生产快照不回写这些字段。
+
+盘中设计暂不运行。按[上交所交易规则](https://www.sse.com.cn/lawandrules/sselawsrules2025/stocks/exchange/c/c_20260424_10816482.shtml)扣除午休，按[纽约交易所日历](https://www.nyse.com/markets/hours-calendars)处理时区、休市和提前收市。盘前和正常时段分流。每 60 个开市分钟单独取证，以同进度累计成交额对比前 20 个相同窗口，逐主体按同分钟价格比较。币以固定 UTC 整点和已完成 UTC 日分流，滚动窗只观察。按市场、时段、窗口、版本和产业去重，重叠不得连续确认。现有公开收盘、持仓与现货接口缺少连续盘中到达档案。未验证源权限、节流和可得延迟前不接生产。失败保留最后有效证据，缺口不投票。没有 30–60 分钟实测承诺。
+
+L4 本机仅两小时只读检查。test_radar_offline_plan.py 是离线状态模拟，无执行入口。将来如获单独授权，最小权限方案是本地预审任务 ID、评论 ID、不可变提交和输入摘要白名单。独占锁与持久唯一键同时限制并发，先预留预算和次数再启动单个无网络、无写仓权限的固定测试。版本冲突、预算不足、异常或超时立即停止。人核实提交、测试和 GitHub 真实回执 ID 后才结束，评论内容不得作为命令。未改变已安装的检查器，未调用模型或增加权限。

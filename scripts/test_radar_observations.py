@@ -93,3 +93,15 @@ class Observations(TestCase):
         with patch.object(r,'holdings',return_value=('2027-01-04',['A','B'])):
             with self.assertRaises(ValueError):
                 r.us_universe(Path('.'),'2026-12-31')
+
+    def test_coin_after_decision_or_different_endpoint(self):
+        btc=dict(openTime=0,closeTime=r.DAY)
+        now=r.ms(r.DAY+10000)
+        for delta,label in [(30000,'future'),(1000,'mismatch'),(-1,'mismatch'),(0,'aligned')]:
+            row=dict(openTime=delta,closeTime=r.DAY+delta)
+            self.assertEqual(r.rolling_quality(row,btc,now,now),label)
+        self.assertEqual(r.rolling_quality(btc,btc,r.ms(r.DAY-1),now),'future')
+        self.assertEqual(r.rolling_quality(btc,btc,r.ms(r.DAY+11000),now),'future')
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(r.save(Path(tmp),dict(ROLL,status='insufficient-alignment')),'hold-alignment')
+            self.assertFalse(list(Path(tmp).glob('*')))
