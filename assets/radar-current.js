@@ -6,38 +6,109 @@
   const words=x=>typeof x==='string'&&x.trim().length>0&&x.length<=180;
   const url=u=>typeof u==='string'&&/^https:\/\/[^/\s]+\//.test(u);
   const link=(u,title)=>'<a href="'+esc(u)+'">'+esc(title)+'</a>';
-  const clock=(value,market)=>{
-    if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(value))return false;
-    const date=new Date(value);
-    if(!Number.isFinite(+date))return false;
+  function wallTime(date,market){
     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:clocks[market][0],hourCycle:'h23',
       year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(date);
     const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
-    return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second===value.slice(0,19);
+    return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second;
+  }
+  const clock=(value,market)=>{
+    if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(value))return false;
+    const date=new Date(value);
+    return Number.isFinite(+date)&&wallTime(date,market)===value.slice(0,19);
   };
   const date=d=>d.slice(5,10).replace('-','/');
   const time=d=>d.slice(0,16).replace('T',' ');
-  const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d).toISOString().startsWith(d);
+  const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&
+    Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  // The parity test compares every session with radar_core.sessions and US early closes.
+  const closed={
+    CN:{
+      2025:'0101 0128-0204 0404 0501-0505 0602 1001-1008',
+      2026:'0101-0103 0215-0223 0404-0406 0501-0505 0619-0621 0925-0927 1001-1007',
+      2027:'0101-0103 0205-0213 0403-0405 0501-0505 0609 0915 1001-1007'
+    },
+    US:{
+      2025:'0101 0109 0120 0217 0418 0526 0619 0704 0901 1127 1225',
+      2026:'0101 0119 0216 0403 0525 0619 0703 0907 1126 1225',
+      2027:'0101 0118 0215 0326 0531 0618 0705 0906 1125 1224'
+    }
+  };
+  const early=new Set('2025-07-03 2025-11-28 2025-12-24 2026-11-27 2026-12-24 2027-11-26'.split(' '));
+  const sessions={};
+  const dayMs=86400000;
+  function calendar(key) {
+    if(sessions[key])return sessions[key];
+    const days=new Map();
+    for(const [year,exceptions] of Object.entries(closed[key])){
+      const ranges=exceptions.split(' ').map(x=>x.split('-'));
+      for(let t=Date.parse(year+'-01-01');t<=Date.parse(year+'-12-31');t+=dayMs){
+        const d=new Date(t),iso=d.toISOString().slice(0,10),md=iso.slice(5).replace('-','');
+        if(![0,6].includes(d.getUTCDay())&&!ranges.some(x=>x[0]<=md&&md<=x.at(-1)))days.set(iso,days.size);
+      }
+    }
+    return sessions[key]=days;
+  }
+  function session(key,d) {
+    if(!validDay(d))return undefined;
+    return key==='CRYPTO'?Date.parse(d)/dayMs:calendar(key).get(d);
+  }
+  function closeTime(key,d,grace=0){
+    const hour=key==='CN'?15:early.has(d)?13:16;
+    return d+'T'+(hour+grace)+':00:00';
+  }
+  // Compare validated market-local wall times, including across New York DST changes.
+  function validInterval(key,r){
+    const d=r.asOf.slice(0,10),asOf=r.asOf.slice(0,19),expiry=r.validUntil.slice(0,19);
+    if(key==='CRYPTO')return Date.parse(r.validUntil)<=Date.parse(d)+dayMs;
+    if(session(key,d)===undefined||asOf>closeTime(key,d))return false;
+    for(let n=0;n<15;n++){
+      const next=new Date(Date.parse(d)+n*dayMs).toISOString().slice(0,10);
+      if(session(key,next)===undefined)continue;
+      const end=closeTime(key,next);
+      if(end<=asOf)continue;
+      return expiry<=closeTime(key,next,key==='US'?1:0);
+    }
+    return false;
+  }
+  function validSpan(key,s,r){
+    const start=session(key,s.burst),first=session(key,s.first.slice(0,10)),now=session(key,r.asOf.slice(0,10));
+    return [start,first,now].every(Number.isInteger)&&start<=now&&first<=now&&
+      s.days===now-start+1&&s.lag===first-start;
+  }
+  function windowEnd(key,day){
+    if(key!=='CRYPTO')return closeTime(key,day);
+    return new Date(Date.parse(day)+dayMs).toISOString().slice(0,19);
+  }
+  function validReviewDates(key,v,r){
+    const days=v.window;
+    return Array.isArray(days)&&days.length===5&&
+      days.every((d,i)=>session(key,d)!==undefined&&d>(i?days[i-1]:v.at.slice(0,10)))&&
+      windowEnd(key,days.at(-1))>r.issuedAt.slice(0,19);
+  }
+  function expiredReview(key,v,now=new Date()){
+    return wallTime(now,key)>=windowEnd(key,v.window.at(-1));
+  }
   function validCore(s,r,key) {
     const reps=s.representatives,v=s.review;
-    return stages.has(s.stage)&&clock(s.first,key)&&Date.parse(s.first)<=Date.parse(r.issuedAt)&&url(s.record)&&
-      validDay(s.burst)&&s.burst<=r.asOf.slice(0,10)&&Number.isSafeInteger(s.days)&&s.days>0&&
-      Number.isSafeInteger(s.lag)&&s.lag<s.days&&s.alertedAt===null&&
+    return stages.has(s.stage)&&clock(s.first,key)&&Date.parse(s.first)<=Date.parse(r.asOf)&&url(s.record)&&
+      validSpan(key,s,r)&&s.alertedAt===null&&
       Array.isArray(reps)&&[2,3].includes(reps.length)&&new Set(reps.map(x=>x.name)).size===reps.length&&
       reps.every(x=>words(x.name)&&url(x.link)&&['资金龙头','产业核心'].includes(x.role))&&
       new Set(reps.map(x=>x.role)).size===2&&
       (v===null||(clock(v.at,key)&&Date.parse(v.at)<=Date.parse(r.issuedAt)&&words(v.method)&&words(v.outlook)&&
-        v.window.length===5&&v.window.every((d,i)=>validDay(d)&&(!i||d>v.window[i-1]))&&v.result===null&&url(v.source)));
+        validReviewDates(key,v,r)&&v.result===null&&url(v.source)));
   }
 
   function check(doc,key) {
     if(doc.schema!=='radar.current/1'||doc.market!==key||doc.zone!==clocks[key][0]||
        !Array.isArray(doc.records)||!doc.records.length)throw Error('wrong market');
     let prev=null;
+    const seen=new Map();
     for(const r of doc.records){
       if(r.status!=='verified'||![r.asOf,r.issuedAt,r.validUntil].every(x=>clock(x,key))||
          Date.parse(r.asOf)>Date.parse(r.issuedAt)||Date.parse(r.issuedAt)>Date.now()||
-         Date.parse(r.validUntil)<=Date.parse(r.asOf)||!words(r.context)||!url(r.source)||
+         Date.parse(r.validUntil)<=Date.parse(r.issuedAt)||!validInterval(key,r)||!words(r.context)||!url(r.source)||
          !Array.isArray(r.core)||!Array.isArray(r.watch)||r.core.length>3||r.watch.length>2||
          (prev&&(Date.parse(r.issuedAt)<=Date.parse(prev.issuedAt)||Date.parse(r.asOf)<=Date.parse(prev.asOf))))
         throw Error('bad or out-of-order observation');
@@ -49,17 +120,27 @@
          r.core.some(s=>!validCore(s,r,key))||
          (delta!==null&&(!prev||delta.from!==prev.issuedAt||!stages.has(delta.type)||!words(delta.fact)||!url(delta.link))))
         throw Error('invalid evidence');
+      for(const s of r.core) {
+        const wave=s.id+'/'+s.burst;
+        if(seen.has(wave)&&seen.get(wave)!==s.first)throw Error('first record changed');
+        seen.set(wave,s.first);
+      }
       prev=r;
     }
     if(prev.method!=='manual/1')throw Error('no current record');
     return {row:prev,previous:doc.records.at(-2)};
   }
 
+  // Node runs the same validation as the public renderer, without a DOM or a network request.
+  if(typeof document==='undefined'&&typeof module!=='undefined'){module.exports={check,calendar,closeTime,validInterval,validSpan,validReviewDates,expiredReview};return}
+
   function leader(s,r,key,changeLine='') {
     const unit=key==='CRYPTO'?' 个 UTC 日':' 个交易日',v=s.review;
     const lag=s.lag===0?'同日':(s.lag>0?'晚 ':'早 ')+Math.abs(s.lag)+unit;
     const roles=['产业核心','资金龙头'].map(role=>'<span>'+role+'　'+
       s.representatives.filter(x=>x.role===role).map(x=>link(x.link,x.name)).join('、')+'</span>').join('');
+    const past=v&&expiredReview(key,v);
+    const windowText=past?'已结束':v?date(v.window[0])+' – '+date(v.window.at(-1)):'待核实';
     return `<article class="judgment" data-story="${s.id}">
       <h3>${esc(s.name)} <span class="phase">${esc(s.stage)}</span></h3>
       ${changeLine}
@@ -68,7 +149,7 @@
         <div><dt>本轮已核实爆发</dt><dd>${date(s.burst)}</dd></div>
         <div><dt>已持续${Date.parse(r.asOf)<Date.parse(r.validUntil)&&r.asOf.slice(0,10)===r.validUntil.slice(0,10)?'（含盘中）':''}</dt>
           <dd>第 ${s.days}${unit}</dd></div>
-        <div><dt>预计剩余${v?'（主观）':''}</dt><dd>${v?esc(v.outlook):'待核实'}</dd></div>
+        <div><dt>复核窗口</dt><dd>${windowText}</dd></div>
       </dl>
       <p class="why">${esc(s.why)} ${link(s.link,'依据')}</p>
       <p class="roles">${roles}</p>
@@ -76,7 +157,7 @@
       <details class="method"><summary>判断依据与时间</summary>
         <p>${link(s.record,time(s.first)+' 首次人工记录')}，与本轮爆发相比${lag}。首次候选、回放发现待核，未核实实际送达。</p>
         <p>${link(r.source,r.context)}</p>
-        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。前 3–5 个交易日仅供复核，${date(v.window[2])} 至 ${date(v.window[4])} 复查，尚无模型估算的剩余天数。</p>`:''}
+        ${v?`<p>${link(v.source,v.method+' · '+time(v.at))}。${past?'历史复核窗口已结束。':'主观判断为“'+esc(v.outlook)+'”。复核窗口仅表示下次观察时段，剩余时间尚未验证。'}</p>`:''}
       </details>
     </article>`;
   }
