@@ -426,7 +426,7 @@
     const summary=focus.state==='live'?labels[phase.kind]+' · 进行中':
       md(phase.day)+' '+(phase.kind==='end'?'集中退潮':labels[phase.kind]);
     const statPreview=focus.result||focus.sinceBurst;
-    const short=example?'风华高科 · 单股对照':s.waves.length>1?s.waves.length+' 段 · '+
+    const short=['880734','880626','880548'].includes(s.code)?'同期报道片段':example?'风华高科 · 单股对照':s.waves.length>1?s.waves.length+' 段 · '+
       (s.paired?'PCB / 铜箔':s.code==='880689'&&focus.code==='880491'?'半导体对照':'最近至 '+md(s.waves[0].last)):
       focus.basis==='evidence'?'同期观察':focus.basis==='r5'?'历史回放':summary;
     const band=s.waves.map((w,i)=>{
@@ -447,7 +447,7 @@
       selected=i;
       const w=s.waves[i],end=w.dates.at(-1);
       const stat=w.basis?w.result:w.sinceBurst;
-      const basis=w.basis==='r5'?'回放区间':w.basis==='evidence'?'观察区间':key==='CN'?'板块爆发后':'爆发后';
+      const basis=['880734','880626','880548'].includes(s.code)?'报道区间':w.basis==='r5'?'回放区间':w.basis==='evidence'?'观察区间':key==='CN'?'板块爆发后':'爆发后';
       const choices=s.waves.length<2?'':'<div class="tools">'+s.waves.map((v,j)=>
         '<button type="button" aria-pressed="'+(i===j)+'">'+(s.paired?esc(v.proxy)+' ':'')+interval(v)+'</button>').join('')+'</div>';
       body.innerHTML=`${s.logic?'<p>'+esc(s.logic)+'</p>':''}${choices}
@@ -539,7 +539,37 @@
   }
   Object.keys(sources).forEach(annual);
 
-  for(const section of document.querySelectorAll('#radar details.replay')){
+  let cache;
+  function archive(key) {
+    async function fetchSeries() {
+      const res=await fetch('./assets/data/radar-history-'+key.toLowerCase()+'.json?v=1');
+      if(!res.ok)throw Error('Missing replay');
+      const doc=await res.json();
+      validate(doc,key);
+      return doc;
+    }
+    if(key!=='CN')return fetchSeries();
+    if(!cache)cache=fetchSeries().catch(e=>{cache=null;throw e});
+    return cache;
+  }
+  async function audit(){
+    const root=document.querySelector('#audit-cn');
+    if(!root)return;
+    try{
+      const d=await archive('CN');
+      window.radarAudit.render(root,d,(body,e,start,last,name)=>{
+        body.innerHTML='<div class="legend"><span>板块涨幅（%）</span><span>相对同池中位数（百分点）</span></div>'+
+          '<div class="curve"></div><input type="range" class="cursor" min="0" aria-label="查看规则区间行情"><div class="readout"></div>';
+        drawChart(body,e,i=>d.dates[e.at+i],i=>name+' · '+(i===0?'入选':i===e.move.length-1?'退出':'跟踪'));
+      });
+    } catch {
+      root.innerHTML='<p class="note">历史规则区间暂时无法核对。<button type="button">重试</button></p>';
+      root.querySelector('button').onclick=audit;
+    }
+  }
+  audit();
+
+  for(const section of document.querySelectorAll('#radar details.replay[data-pool]')){
     const key=section.dataset.pool,root=section.querySelector('.history-body');
     let loaded=false;
     async function loadPanel(){
@@ -547,10 +577,7 @@
       loaded=true;
       root.textContent='正在读取历史回放…';
       try {
-        const res=await fetch('./assets/data/radar-history-'+key.toLowerCase()+'.json?v=1');
-        if(!res.ok)throw Error('Missing replay');
-        const doc=await res.json();
-        validate(doc,key);
+        const doc=await archive(key);
         timeline(root,doc,key);
       } catch {
         root.innerHTML='<p>历史数据暂时无法核对。<button type="button">重新读取</button></p>';
