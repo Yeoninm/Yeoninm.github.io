@@ -211,6 +211,75 @@
         }
       ],
       "change": null
+    },
+    {
+      "asOf": "2027-01-02T06:57:35+00:00",
+      "issuedAt": "2027-01-02T06:58:30+00:00",
+      "validUntil": "2027-01-02T13:00:00+00:00",
+      "context": "1/1 完整UTC日8只样本全跌、4只跑赢BTC；1/2 06:57 UTC滚动BTC -4.95%，隐私/抗量子8只均跑输BTC。",
+      "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8301297246",
+      "method": "manual/1",
+      "status": "verified",
+      "core": [
+        {
+          "id": "crypto-privacy",
+          "name": "隐私 / 抗量子安全",
+          "stage": "分化",
+          "why": "滚动24小时ZEC -11.22%、ZAMA -14.79%、DASH -7.98%、STRK -5.26%，8只全部弱于BTC。撤退预警升级。",
+          "link": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8301297246",
+          "first": "2026-12-31T07:23:10+00:00",
+          "record": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8283476677",
+          "burst": "2026-12-30",
+          "days": 4,
+          "lag": 1,
+          "alertedAt": null,
+          "representatives": [
+            {
+              "name": "Zcash（ZEC）",
+              "role": "产业核心",
+              "link": "https://forum.zcashcommunity.com/t/frost-on-zcash-stop-new-deployments-and-move-funds-out-of-frost-multisigs-updated/60479"
+            },
+            {
+              "name": "Starknet（STRK）",
+              "role": "资金龙头",
+              "link": "https://starknet.io/L1/blog/inside-starknet-l1-a-post-quantum-settlement-layer-for-blockchains"
+            },
+            {
+              "name": "ZAMA",
+              "role": "产业核心",
+              "link": "https://data-api.binance.vision/api/v3/klines?symbol=ZAMAUSDT&interval=1d&endTime=1798761599999&limit=22"
+            }
+          ],
+          "review": {
+            "at": "2027-01-02T06:58:30+00:00",
+            "method": "人工研判 v1",
+            "outlook": "撤退压力增强；下一个完整UTC日继续弱于市场则转退潮。",
+            "window": [
+              "2027-01-03",
+              "2027-01-04",
+              "2027-01-05",
+              "2027-01-06",
+              "2027-01-07"
+            ],
+            "result": null,
+            "source": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8301297246"
+          }
+        }
+      ],
+      "watch": [
+        {
+          "id": "crypto-data-availability",
+          "name": "数据可用性 / DA",
+          "why": "UB +0.57%，NEAR -4.93%、TIA -8.46%、EIGEN -10.14%；回暖未延续，观察降温。",
+          "link": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8301297246"
+        }
+      ],
+      "change": {
+        "from": "2027-01-02T00:58:31+00:00",
+        "type": "分化",
+        "fact": "滚动相对强度由分化转为8只全弱，撤退压力显著增强；非新的完整UTC日。",
+        "link": "https://github.com/Yeoninm/Yeoninm.github.io/issues/2#issuecomment-8301297246"
+      }
     }
   ]
 }
